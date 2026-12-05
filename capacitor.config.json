@@ -1,0 +1,13 @@
+{
+  "appId": "net.nuruljadid.posketren",
+  "appName": "POSKETREN NJ",
+  "webDir": "out",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

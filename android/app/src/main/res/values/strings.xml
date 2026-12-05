@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">POSKETREN NJ</string>
+    <string name="title_activity_main">POSKETREN NJ</string>
+    <string name="package_name">net.nuruljadid.posketren</string>
+    <string name="custom_url_scheme">net.nuruljadid.posketren</string>
+</resources>

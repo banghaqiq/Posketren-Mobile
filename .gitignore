@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+/coverage
+
+# Next.js & Production builds
+/.next/
+/out/
+/build
+dist/
+
+# TypeScript & Caches
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.turbo/
+.cache/
+.swc/
+
+# Local environment files
+.env
+.env.*
+.env*.local
+!.env.example
+
+# Keystore, Signing & Certificates
+*.pem
+*.key
+*.cert
+*.crt
+*.jks
+*.keystore
+key.properties
+
+# Mobile & Capacitor artifacts (Android-specific rules are in android/.gitignore)
+*.apk
+*.aab
+*.ipa
+.capacitor/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor & OS files
+.idea/
+.vscode/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
