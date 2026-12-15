@@ -17,45 +17,51 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Ambil source code repository
+      # 1. Checkout repository
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # 2. Setup Node.js
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       # 3. Setup Java JDK 21
       - name: Setup Java JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
           cache-dependency-path: android/gradle/wrapper/gradle-wrapper.properties
 
-      # 4. Install dependencies React Native
+      # 4. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Verify Java and Gradle
+      # 5. Set Gradle wrapper permission
+      - name: Set Gradle Permission
+        working-directory: android
+        run: chmod +x gradlew
+
+      # 6. Verify build environment
       - name: Verify Build Environment
         working-directory: android
         run: |
+          node --version
+          npm --version
           java -version
           ./gradlew --version
 
-      # 6. Build APK Debug and AAB Release
+      # 7. Build APK and AAB
       - name: Build APK and AAB
         working-directory: android
         run: |
-          chmod +x gradlew
           ./gradlew assembleDebug bundleRelease --no-daemon
 
-      # 7. Upload APK
+      # 8. Upload APK
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -64,7 +70,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 8. Upload AAB
+      # 9. Upload AAB
       - name: Upload Android AAB
         uses: actions/upload-artifact@v4
         with:
