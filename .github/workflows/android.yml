@@ -55,13 +55,31 @@ jobs:
           java -version
           ./gradlew --version
 
-      # 7. Build APK and AAB
+      # 7. Generate Debug Keystore
+      - name: Generate Debug Keystore
+        run: |
+          mkdir -p android/app
+
+          if [ ! -f android/app/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -storetype JKS \
+              -keystore android/app/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      # 8. Build APK and AAB
       - name: Build APK and AAB
         working-directory: android
         run: |
           ./gradlew assembleDebug bundleRelease --no-daemon
 
-      # 8. Upload APK
+      # 9. Upload APK
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -70,7 +88,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 9. Upload AAB
+      # 10. Upload AAB
       - name: Upload Android AAB
         uses: actions/upload-artifact@v4
         with:
