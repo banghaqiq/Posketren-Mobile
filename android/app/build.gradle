@@ -148,13 +148,17 @@ android {
         }
     }
 
+    
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
+
         release {
             def releaseStorePath = System.getenv('POSKETREN_KEYSTORE_PATH')
-            def hasReleaseSigning = releaseStorePath != null &&
+
+            def hasReleaseSigning =
+                releaseStorePath != null &&
                 !releaseStorePath.isEmpty() &&
                 file(releaseStorePath).exists()
 
@@ -171,7 +175,26 @@ android {
             signingConfig = hasReleaseSigning ?
                 signingConfigs.release :
                 signingConfigs.debug
+
+            def enableShrinkResources =
+                findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
+
+            shrinkResources enableShrinkResources.toBoolean()
+
+            minifyEnabled enableMinifyInReleaseBuilds
+
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+
+            def enablePngCrunchInRelease =
+                findProperty('android.enablePngCrunchInReleaseBuilds') ?: 'true'
+
+            crunchPngs enablePngCrunchInRelease.toBoolean()
+        }
     }
+
     packagingOptions {
         jniLibs {
             def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
