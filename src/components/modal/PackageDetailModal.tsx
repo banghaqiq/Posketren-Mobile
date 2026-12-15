@@ -1,22 +1,21 @@
-'use client';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  Package,
-  Clock,
-  MapPin,
-  User,
-  Crown,
-  Printer,
   CheckCircle2,
+  Crown,
+  MapPin,
+  Package,
+  Printer,
   ShieldAlert,
-  Calendar,
-  Layers,
-  FileText,
-  AlertTriangle,
-  UtensilsCrossed,
-} from 'lucide-react';
+  User,
+} from 'lucide-react-native';
+import { PackageItem } from '../../types';
+import { useTheme } from '../../context/ThemeContext';
 import { BottomSheet } from '../ui/BottomSheet';
-import { PackageItem, PackageStatus } from '../../types';
+import { getStatusLabel, isKeluargaPengasuh } from '../../utils/pengasuh';
+import { RADIUS } from '../../constants/theme';
+import { packagesApi } from '../../services/api';
+import { secureStorage } from '../../storage/secureStorage';
 
 interface PackageDetailModalProps {
   pkg: PackageItem | null;
@@ -24,8 +23,20 @@ interface PackageDetailModalProps {
   onClose: () => void;
   onValidate?: (pkg: PackageItem) => void;
   onPrint?: (pkg: PackageItem) => void;
-  onConfiscate?: (pkg: PackageItem) => void;
 }
+
+const InfoRow: React.FC<{
+  label: string;
+  value?: string | null;
+  labelColor: string;
+  valueColor: string;
+  borderColor: string;
+}> = ({ label, value, labelColor, valueColor, borderColor }) => (
+  <View style={[styles.infoRow, { borderBottomColor: borderColor }]}>
+    <Text style={[styles.infoLabel, { color: labelColor }]}>{label}</Text>
+    <Text style={[styles.infoValue, { color: valueColor }]}>{value || '-'}</Text>
+  </View>
+);
 
 export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
   pkg,
@@ -33,231 +44,210 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
   onClose,
   onValidate,
   onPrint,
-  onConfiscate,
 }) => {
+  const { colors } = useTheme();
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [failedPkgId, setFailedPkgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (isOpen && pkg) {
+      secureStorage
+        .getToken()
+        .then((tok) => {
+          if (active) setAuthToken(tok);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [isOpen, pkg]);
+
   if (!pkg) return null;
 
-  const isPengasuh = () => {
-    const name = (pkg.recipientName || '').toLowerCase();
-    const id = (pkg.recipientId || '').toUpperCase();
-    const wilayah = (pkg.wilayah || '').toLowerCase();
-    const daerah = (pkg.daerah || '').toLowerCase();
-    return (
-      id === 'PENGASUH' ||
-      name.includes('pengasuh') ||
-      name.includes('dzurriyah') ||
-      name.includes('[keluarga pengasuh]') ||
-      wilayah.includes('pengasuh') ||
-      wilayah.includes('dzurriyah') ||
-      daerah.includes('kasepuhan')
-    );
-  };
-
-  const getStatusBadge = (status: PackageStatus) => {
-    switch (status) {
-      case 'diterima_petugas':
-        return {
-          label: 'Di Pos Paket (Belum Diambil)',
-          color: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-        };
-      case 'diterima_pengurus':
-        return {
-          label: 'Di Posko Wilayah Asrama',
-          color: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-        };
-      case 'telah_diterima':
-      case 'telah_diantarkan':
-        return {
-          label: 'Telah Diterima Santri',
-          color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-        };
-      case 'disita':
-        return {
-          label: 'Disita Biro Keamanan',
-          color: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-        };
-      case 'kadaluarsa':
-      case 'dikembalikan':
-        return {
-          label: 'Kadaluarsa / RTS (Kembali ke Kurir)',
-          color: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300 border-orange-200 dark:border-orange-800',
-        };
-      default:
-        return {
-          label: status,
-          color: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-        };
-    }
-  };
-
-  const statusInfo = getStatusBadge(pkg.status);
-  const pengasuh = isPengasuh();
+  const pengasuh = isKeluargaPengasuh(pkg);
+  const proofError = failedPkgId === pkg.id;
 
   return (
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
       title="Rincian Informasi Paket"
-      subtitle={`No. Resi: ${pkg.trackingNumber}`}
+      subtitle={`ID: ${pkg.id}`}
     >
-      <div className="space-y-4">
-        {/* Status Alert Banner */}
-        <div className={`p-3 rounded-2xl border flex items-center justify-between ${statusInfo.color}`}>
-          <div className="flex items-center gap-2">
-            <Package className="w-4 h-4 shrink-0" />
-            <span className="text-xs font-bold">{statusInfo.label}</span>
-          </div>
-          {pkg.type === 'jastip' && (
-            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-500 text-white flex items-center gap-1">
-              <UtensilsCrossed className="w-3 h-3" />
-              Jastip
-            </span>
-          )}
-        </div>
-
-        {/* Dalem Kasepuhan Protocol Alert */}
+      <View style={styles.wrap}>
         {pengasuh && (
-          <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-            <Crown className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-black">Protokol Khusus Keluarga Pengasuh</p>
-              <p className="text-[11px] mt-0.5 opacity-90 leading-relaxed">
-                Paket ditujukan untuk Dzurriyah / Dalem Kasepuhan. Wajib mengunggah foto bukti serah terima saat penyerahan.
-              </p>
-            </div>
-          </div>
+          <View style={[styles.crownBanner, { backgroundColor: colors.warningSoft, borderColor: colors.warning }]}>
+            <Crown size={18} color={colors.warning} />
+            <Text style={[styles.crownText, { color: colors.warning }]}>
+              Prioritas Dalem Kasepuhan — Wajib Foto Bukti Saat Penyerahan
+            </Text>
+          </View>
         )}
 
-        {/* Recipient Details Section */}
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
-          <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Informasi Penerima
-          </p>
+        <View style={[styles.card, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+          <View style={styles.cardTop}>
+            <View style={styles.iconRow}>
+              <Package size={18} color={colors.primary} />
+              <Text style={[styles.resi, { color: colors.text }]}>{pkg.trackingNumber}</Text>
+            </View>
+            <View style={[styles.statusPill, { backgroundColor: colors.primarySoft }]}>
+              <Text style={[styles.statusText, { color: colors.primary }]}>
+                {getStatusLabel(pkg.status)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.iconRow}>
+            <User size={15} color={colors.textMuted} />
+            <Text style={[styles.name, { color: colors.text }]}>{pkg.recipientName}</Text>
+          </View>
+          <View style={styles.iconRow}>
+            <MapPin size={14} color={colors.textMuted} />
+            <Text style={[styles.sub, { color: colors.textSecondary }]}>
+              {pkg.wilayah} • {pkg.daerah}
+            </Text>
+          </View>
+        </View>
 
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Nama Penerima:</span>
-            <span className="font-extrabold text-slate-900 dark:text-white text-right">
-              {pkg.recipientName}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">NIUP Santri:</span>
-            <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-              {pkg.recipientId || '-'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Wilayah Asrama:</span>
-            <span className="font-bold text-blue-600 dark:text-blue-400 text-right">
-              {pkg.wilayah || 'Umum'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Daerah / Kamar:</span>
-            <span className="font-medium text-slate-700 dark:text-slate-300 text-right">
-              {pkg.daerah || '-'} {pkg.room ? `• ${pkg.room}` : ''}
-            </span>
-          </div>
-        </div>
-
-        {/* Courier & Storage Location */}
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
-          <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Ekspedisi & Penempatan Rak
-          </p>
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Kurir Pengantar:</span>
-            <span className="font-bold uppercase text-slate-900 dark:text-white">
-              {pkg.courier || '-'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Lokasi Rak / Lemari:</span>
-            <span className="font-mono font-black text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/80 px-2 py-0.5 rounded-lg border border-amber-200 dark:border-amber-800">
-              {pkg.rackLocation || 'Belum Ditentukan'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Waktu Masuk Pos:</span>
-            <span className="font-medium text-slate-700 dark:text-slate-300">
-              {new Date(pkg.dateReceived || pkg.created_at || Date.now()).toLocaleString('id-ID')}
-            </span>
-          </div>
-
-          {pkg.receiverName && (
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200 dark:border-slate-700">
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold">Diterima Oleh:</span>
-              <span className="font-bold text-slate-900 dark:text-white">
-                {pkg.receiverName} ({pkg.receiverTime || '-'})
-              </span>
-            </div>
+        <View style={styles.detailsList}>
+          <InfoRow label="Kurir / Ekspedisi" value={pkg.courier} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          <InfoRow label="NIUP / ID Penerima" value={pkg.recipientId} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          <InfoRow label="Asrama" value={pkg.asrama || '-'} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          <InfoRow label="Jenis Layanan" value={pkg.type === 'jastip' ? 'Jastip (24 Jam)' : 'Reguler'} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          <InfoRow label="Tanggal & Jam Masuk" value={`${pkg.dateReceived}${pkg.arrivalTime ? ` (${pkg.arrivalTime})` : ''}`} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          <InfoRow label="Lokasi Rak" value={pkg.rackLocation} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          <InfoRow label="Kondisi" value={pkg.kondisi === 'rusak' ? 'Rusak' : 'Baik'} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+          {pkg.receiverName ? <InfoRow label="Penerima Akhir" value={pkg.receiverName} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} /> : null}
+          {pkg.receiverTime ? <InfoRow label="Waktu Serah Terima" value={pkg.receiverTime} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} /> : null}
+          {pkg.notes ? <InfoRow label="Catatan" value={pkg.notes} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} /> : null}
+          {pkg.status === 'disita' && (
+            <>
+              <InfoRow label="Alasan Sitaan" value={pkg.confiscatedReason} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+              <InfoRow label="Petugas Sita" value={pkg.confiscatedBy} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+              <InfoRow label="Catatan Sitaan" value={pkg.confiscatedNotes} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+            </>
           )}
-        </div>
+          {pkg.returnTrackingNumber ? (
+            <>
+              <InfoRow label="Kurir Retur" value={pkg.returnCourier} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+              <InfoRow label="Resi RTS" value={pkg.returnTrackingNumber} labelColor={colors.textMuted} valueColor={colors.text} borderColor={colors.border} />
+            </>
+          ) : null}
+        </View>
 
-        {/* Evidence Photo if present */}
-        {pkg.proof_image && (
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
-            <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">
-              Foto Bukti Penyerahan
-            </p>
-            <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 aspect-video bg-black flex items-center justify-center">
-              <img
-                src={`data:${pkg.proof_image_mimetype || 'image/webp'};base64,${pkg.proof_image}`}
-                alt="Bukti serah terima"
-                className="w-full h-full object-contain"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Bottom Actions */}
-        <div className="pt-2 flex flex-col gap-2">
-          {pkg.status !== 'telah_diterima' && onValidate && (
-            <button
-              onClick={() => {
-                onClose();
-                onValidate(pkg);
+        {/* Authenticated Proof Image Preview */}
+        {authToken && !proofError && (
+          <View style={styles.proofWrap}>
+            <Text style={[styles.proofTitle, { color: colors.textMuted }]}>Foto Bukti (jika tersedia)</Text>
+            <Image
+              key={pkg.id}
+              source={{
+                uri: packagesApi.getProofUrl(pkg.id),
+                headers: { Authorization: `Bearer ${authToken}` },
               }}
-              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 active:scale-95 transition-transform"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Serahkan / Validasi Pengambilan</span>
-            </button>
-          )}
+              style={[styles.proofImg, { borderColor: colors.border }]}
+              resizeMode="cover"
+              onError={() => setFailedPkgId(pkg.id)}
+            />
+          </View>
+        )}
 
+        <View style={styles.btnRow}>
           {onPrint && (
-            <button
-              onClick={() => {
+            <Pressable
+              onPress={() => {
                 onClose();
                 onPrint(pkg);
               }}
-              className="w-full py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-transform"
+              style={[styles.btn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border, borderWidth: 1 }]}
             >
-              <Printer className="w-4 h-4" />
-              <span>Cetak Label Termal Blueprint (A6)</span>
-            </button>
+              <Printer size={16} color={colors.text} />
+              <Text style={[styles.btnTextDark, { color: colors.text }]}>Cetak Label</Text>
+            </Pressable>
           )}
-
-          {pkg.status !== 'disita' && onConfiscate && (
-            <button
-              onClick={() => {
-                onClose();
-                onConfiscate(pkg);
-              }}
-              className="w-full py-2.5 px-4 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-            >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Penyitaan oleh Keamanan</span>
-            </button>
+          {onValidate &&
+            (pkg.status === 'diterima_petugas' || pkg.status === 'diterima_pengurus') && (
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  onValidate(pkg);
+                }}
+                style={[styles.btn, { backgroundColor: colors.success }]}
+              >
+                <CheckCircle2 size={16} color="#ffffff" />
+                <Text style={styles.btnTextLight}>Validasi</Text>
+              </Pressable>
+            )}
+          {pkg.status === 'disita' && (
+            <View style={[styles.sitaTag, { backgroundColor: colors.dangerSoft }]}>
+              <ShieldAlert size={15} color={colors.danger} />
+              <Text style={[styles.sitaTagText, { color: colors.danger }]}>Dalam Pengawasan Keamanan</Text>
+            </View>
           )}
-        </div>
-      </div>
+        </View>
+      </View>
     </BottomSheet>
   );
 };
+
+const styles = StyleSheet.create({
+  wrap: { gap: 14 },
+  crownBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  crownText: { flex: 1, fontSize: 12, fontWeight: '700' },
+  card: {
+    padding: 14,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    gap: 6,
+  },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  resi: { fontSize: 14, fontWeight: '900' },
+  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.full },
+  statusText: { fontSize: 11, fontWeight: '800' },
+  name: { fontSize: 14, fontWeight: '700' },
+  sub: { fontSize: 12 },
+  detailsList: { gap: 2 },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  infoLabel: { fontSize: 12, fontWeight: '600', flex: 1 },
+  infoValue: { fontSize: 12, fontWeight: '700', flex: 1.4, textAlign: 'right' },
+  proofWrap: { gap: 6 },
+  proofTitle: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
+  proofImg: { width: '100%', height: 180, borderRadius: RADIUS.md, borderWidth: 1 },
+  btnRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  btn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  btnTextDark: { fontSize: 13, fontWeight: '800' },
+  btnTextLight: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
+  sitaTag: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  sitaTagText: { fontSize: 12, fontWeight: '800' },
+});

@@ -1,25 +1,23 @@
-'use client';
 import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  Package,
-  Clock,
-  MapPin,
-  User,
-  Crown,
-  ChevronRight,
-  Printer,
   CheckCircle2,
-  AlertTriangle,
+  Crown,
+  MapPin,
+  Printer,
+  User,
   UtensilsCrossed,
-} from 'lucide-react';
+} from 'lucide-react-native';
 import { PackageItem, PackageStatus } from '../../types';
+import { useTheme } from '../../context/ThemeContext';
+import { getStatusLabel, isKeluargaPengasuh } from '../../utils/pengasuh';
+import { RADIUS, SPACING } from '../../constants/theme';
 
 interface PackageCardProps {
   pkg: PackageItem;
   onSelect?: (pkg: PackageItem) => void;
   onAction?: (pkg: PackageItem) => void;
   actionLabel?: string;
-  actionIcon?: any;
   actionVariant?: 'primary' | 'success' | 'danger' | 'warning';
   onPrint?: (pkg: PackageItem) => void;
 }
@@ -29,193 +27,248 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   onSelect,
   onAction,
   actionLabel,
-  actionIcon: ActionIcon,
   actionVariant = 'primary',
   onPrint,
 }) => {
-  // Check if intended for pesantren caregiver family
-  const isPengasuh = () => {
-    const name = (pkg.recipientName || '').toLowerCase();
-    const id = (pkg.recipientId || '').toUpperCase();
-    const wilayah = (pkg.wilayah || '').toLowerCase();
-    const daerah = (pkg.daerah || '').toLowerCase();
-    return (
-      id === 'PENGASUH' ||
-      name.includes('pengasuh') ||
-      name.includes('dzurriyah') ||
-      name.includes('[keluarga pengasuh]') ||
-      wilayah.includes('pengasuh') ||
-      wilayah.includes('dzurriyah') ||
-      daerah.includes('kasepuhan')
-    );
-  };
+  const { colors } = useTheme();
+  const pengasuh = isKeluargaPengasuh(pkg);
 
-  const getStatusBadge = (status: PackageStatus) => {
+  const getBadgeStyle = (status: PackageStatus) => {
     switch (status) {
       case 'diterima_petugas':
-        return {
-          label: 'Di Pos Paket',
-          color: 'bg-blue-50 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-        };
+        return { bg: colors.primarySoft, text: colors.primary, border: colors.primary };
       case 'diterima_pengurus':
-        return {
-          label: 'Di Asrama',
-          color: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-        };
-      case 'telah_diterima':
+        return { bg: colors.indigoSoft, text: colors.indigo, border: colors.indigo };
       case 'telah_diantarkan':
-        return {
-          label: 'Selesai / Diterima',
-          color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-        };
+      case 'telah_diterima':
+        return { bg: colors.successSoft, text: colors.success, border: colors.success };
       case 'disita':
-        return {
-          label: 'Disita Keamanan',
-          color: 'bg-rose-50 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-        };
+        return { bg: colors.dangerSoft, text: colors.danger, border: colors.danger };
       case 'kadaluarsa':
       case 'dikembalikan':
-        return {
-          label: 'RTS / Kadaluarsa',
-          color: 'bg-orange-50 text-orange-700 dark:bg-orange-950/80 dark:text-orange-300 border-orange-200 dark:border-orange-800',
-        };
+        return { bg: colors.orangeSoft, text: colors.orange, border: colors.orange };
       default:
-        return {
-          label: status,
-          color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-        };
+        return { bg: colors.surfaceSecondary, text: colors.textSecondary, border: colors.border };
     }
   };
 
-  const statusInfo = getStatusBadge(pkg.status);
-  const pengasuh = isPengasuh();
-
-  const getActionButtonStyle = () => {
+  const getActionBg = () => {
     switch (actionVariant) {
       case 'success':
-        return 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20';
+        return colors.success;
       case 'danger':
-        return 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/20';
+        return colors.danger;
       case 'warning':
-        return 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20';
-      case 'primary':
+        return colors.warning;
       default:
-        return 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20';
+        return colors.primary;
     }
   };
 
+  const badge = getBadgeStyle(pkg.status);
+
   return (
-    <div
-      onClick={() => onSelect && onSelect(pkg)}
-      className={`group relative bg-white dark:bg-slate-900 rounded-2xl border p-4 shadow-sm transition-all active:scale-[0.99] ${
-        pengasuh
-          ? 'border-amber-300 dark:border-amber-700/80 bg-gradient-to-br from-amber-50/20 to-transparent'
-          : 'border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-      }`}
+    <Pressable
+      onPress={() => onSelect?.(pkg)}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: pengasuh ? colors.warning : colors.border,
+          opacity: pressed ? 0.94 : 1,
+        },
+      ]}
     >
-      {/* Top Header: Courier, Type & Status */}
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0">
-            {pkg.courier || 'Ekspedisi'}
-          </span>
+      {/* Header Row */}
+      <View style={styles.headerRow}>
+        <View style={styles.courierRow}>
+          <View style={[styles.courierBadge, { backgroundColor: colors.surfaceSecondary }]}>
+            <Text style={[styles.courierText, { color: colors.text }]} numberOfLines={1}>
+              {pkg.courier || 'Ekspedisi'}
+            </Text>
+          </View>
           {pkg.type === 'jastip' && (
-            <span className="flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
-              <UtensilsCrossed className="w-2.5 h-2.5" />
-              Jastip
-            </span>
+            <View style={[styles.typeBadge, { backgroundColor: colors.warningSoft }]}>
+              <UtensilsCrossed size={11} color={colors.warning} />
+              <Text style={[styles.typeText, { color: colors.warning }]}>Jastip</Text>
+            </View>
           )}
           {pengasuh && (
-            <span className="flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500 text-white shadow-sm shrink-0">
-              <Crown className="w-2.5 h-2.5 fill-current" />
-              Pengasuh
-            </span>
+            <View style={[styles.typeBadge, { backgroundColor: colors.warningSoft }]}>
+              <Crown size={11} color={colors.warning} />
+              <Text style={[styles.typeText, { color: colors.warning }]}>Dalem</Text>
+            </View>
           )}
-        </div>
+        </View>
+        <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
+          <Text style={[styles.statusText, { color: badge.text }]} numberOfLines={1}>
+            {getStatusLabel(pkg.status)}
+          </Text>
+        </View>
+      </View>
 
-        <span
-          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${statusInfo.color}`}
-        >
-          {statusInfo.label}
-        </span>
-      </div>
+      {/* Recipient & Tracking */}
+      <View style={styles.infoBlock}>
+        <View style={styles.rowIcon}>
+          <User size={15} color={colors.primary} />
+          <Text style={[styles.recipientName, { color: colors.text }]} numberOfLines={1}>
+            {pkg.recipientName}
+          </Text>
+        </View>
+        <Text style={[styles.resiText, { color: colors.textMuted }]} numberOfLines={1}>
+          Resi: {pkg.trackingNumber} • ID: {pkg.id}
+        </Text>
+        <View style={styles.rowIcon}>
+          <MapPin size={13} color={colors.textMuted} />
+          <Text style={[styles.metaText, { color: colors.textSecondary }]} numberOfLines={1}>
+            {pkg.wilayah || '-'} {pkg.daerah ? `• ${pkg.daerah}` : ''}
+          </Text>
+        </View>
+      </View>
 
-      {/* Tracking Number & Rack */}
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <p className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 truncate tracking-tight">
-          {pkg.trackingNumber}
-        </p>
-        {pkg.rackLocation && (
-          <span className="text-[10px] font-mono px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded font-bold shrink-0">
-            Rak: {pkg.rackLocation}
-          </span>
-        )}
-      </div>
-
-      {/* Recipient Name & NIUP */}
-      <div className="flex items-baseline gap-2 mb-2">
-        <h4 className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-          {pkg.recipientName}
-        </h4>
-        {pkg.recipientId && (
-          <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 shrink-0">
-            ({pkg.recipientId})
-          </span>
-        )}
-      </div>
-
-      {/* Destination Wilayah & Daerah */}
-      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mb-3">
-        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="truncate">
-          {pkg.wilayah || 'Wilayah Umum'}
-          {pkg.daerah ? ` • ${pkg.daerah}` : ''}
-        </span>
-      </div>
-
-      {/* Footer: Date & Touch Action Buttons */}
-      <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
-        <div className="flex items-center gap-1 truncate mr-2">
-          <Clock className="w-3 h-3 shrink-0" />
-          <span className="truncate">
-            {new Date(pkg.dateReceived || pkg.created_at || Date.now()).toLocaleDateString('id-ID', {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-          {onPrint && (
-            <button
-              onClick={() => onPrint(pkg)}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 active:scale-90 transition-transform"
-              aria-label="Cetak Resi"
-            >
-              <Printer className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          {onAction && actionLabel && (
-            <button
-              onClick={() => onAction(pkg)}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition-all ${getActionButtonStyle()}`}
-            >
-              {ActionIcon && <ActionIcon className="w-3.5 h-3.5" />}
-              <span>{actionLabel}</span>
-            </button>
-          )}
-
-          {onSelect && !onAction && (
-            <div className="flex items-center text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 font-medium">
-              <span>Detail</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      {/* Footer Actions */}
+      {(onAction || onPrint) && (
+        <View style={[styles.footerRow, { borderTopColor: colors.border }]}>
+          <Text style={[styles.rackText, { color: colors.textMuted }]}>
+            Rak: {pkg.rackLocation || 'Pos Paket'}
+          </Text>
+          <View style={styles.actionRow}>
+            {onPrint && (
+              <Pressable
+                onPress={() => onPrint(pkg)}
+                style={[
+                  styles.printBtn,
+                  { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+                ]}
+                accessibilityLabel="Cetak label thermal"
+              >
+                <Printer size={15} color={colors.textSecondary} />
+              </Pressable>
+            )}
+            {onAction && actionLabel && (
+              <Pressable
+                onPress={() => onAction(pkg)}
+                style={[styles.actionBtn, { backgroundColor: getActionBg() }]}
+              >
+                <CheckCircle2 size={14} color="#ffffff" />
+                <Text style={styles.actionBtnText}>{actionLabel}</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
+    </Pressable>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    padding: SPACING.lg,
+    marginBottom: SPACING.md,
+    gap: 10,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  courierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  courierBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  courierText: {
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  typeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  typeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  statusBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  infoBlock: {
+    gap: 4,
+  },
+  rowIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  recipientName: {
+    fontSize: 15,
+    fontWeight: '800',
+    flex: 1,
+  },
+  resiText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  metaText: {
+    fontSize: 12,
+    flex: 1,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  rackText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  printBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  actionBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+});

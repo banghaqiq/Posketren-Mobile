@@ -1,0 +1,181 @@
+import React from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LogOut, Menu, Moon, Package, Sun } from 'lucide-react-native';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { RADIUS, SPACING } from '../constants/theme';
+
+interface HeaderBarProps {
+  title: string;
+  onOpenDrawer?: () => void;
+}
+
+export const HeaderBar: React.FC<HeaderBarProps> = ({ title, onOpenDrawer }) => {
+  const { currentUser, logout } = useAuth();
+  const { theme, colors, toggleTheme } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const roleInfo = (() => {
+    switch (currentUser?.role) {
+      case 'admin':
+        return { label: 'Admin', bg: colors.primarySoft, text: colors.primary };
+      case 'keamanan':
+        return { label: 'Keamanan', bg: colors.dangerSoft, text: colors.danger };
+      default:
+        return { label: 'Petugas', bg: colors.successSoft, text: colors.success };
+    }
+  })();
+
+  const confirmLogout = () => {
+    Alert.alert('Keluar Akun', 'Yakin ingin keluar dari akun petugas?', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Keluar', style: 'destructive', onPress: () => logout() },
+    ]);
+  };
+
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          paddingTop: insets.top + 8,
+          backgroundColor: colors.surface,
+          borderBottomColor: colors.border,
+        },
+      ]}
+    >
+      <View style={styles.leftRow}>
+        {onOpenDrawer && (
+          <Pressable
+            onPress={onOpenDrawer}
+            style={[styles.iconBtn, { backgroundColor: colors.surfaceSecondary }]}
+            accessibilityLabel="Buka Menu"
+          >
+            <Menu size={18} color={colors.text} />
+          </Pressable>
+        )}
+        <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
+          <Package size={18} color="#ffffff" />
+        </View>
+        <View style={styles.titleWrap}>
+          <View style={styles.brandRow}>
+            <Text style={[styles.brandText, { color: colors.text }]}>POSKETREN</Text>
+            <View style={[styles.njBadge, { backgroundColor: colors.primaryDark }]}>
+              <Text style={styles.njText}>NJ</Text>
+            </View>
+          </View>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.rightRow}>
+        {currentUser && (
+          <View style={[styles.roleBadge, { backgroundColor: roleInfo.bg }]}>
+            <Text style={[styles.roleText, { color: roleInfo.text }]}>{roleInfo.label}</Text>
+          </View>
+        )}
+
+        <Pressable
+          onPress={toggleTheme}
+          style={[styles.iconBtn, { backgroundColor: colors.surfaceSecondary }]}
+          accessibilityLabel="Ubah Tema Gelap atau Terang"
+        >
+          {theme === 'dark' ? (
+            <Sun size={18} color="#fbbf24" />
+          ) : (
+            <Moon size={18} color={colors.textSecondary} />
+          )}
+        </Pressable>
+
+        {currentUser && (
+          <Pressable
+            onPress={confirmLogout}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: colors.dangerSoft, borderColor: colors.danger, borderWidth: 1 },
+            ]}
+            accessibilityLabel="Keluar Akun"
+          >
+            <LogOut size={16} color={colors.danger} />
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+  },
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  logoBox: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleWrap: {
+    flex: 1,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  brandText: {
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  njBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 5,
+  },
+  njText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  subtitle: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  rightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  roleBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  roleText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

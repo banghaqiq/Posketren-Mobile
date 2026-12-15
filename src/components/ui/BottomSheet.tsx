@@ -1,7 +1,18 @@
-'use client';
-import React, { useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X } from 'lucide-react';
+import React from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { X } from 'lucide-react-native';
+import { useTheme } from '../../context/ThemeContext';
+import { RADIUS, SPACING } from '../../constants/theme';
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -9,7 +20,6 @@ interface BottomSheetProps {
   title?: string;
   subtitle?: string;
   children: React.ReactNode;
-  maxHeight?: string;
 }
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
@@ -18,79 +28,133 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   subtitle,
   children,
-  maxHeight = 'max-h-[88dvh]',
 }) => {
-  // Prevent body scrolling when sheet is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isOpen]);
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
-          />
+    <Modal
+      visible={isOpen}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <Pressable style={styles.backdrop} onPress={onClose} />
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
+          ]}
+        >
+          <View style={styles.handleRow}>
+            <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          </View>
 
-          {/* Sheet Container */}
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 350 }}
-            className={`relative w-full ${maxHeight} bg-white dark:bg-slate-900 rounded-t-3xl shadow-2xl flex flex-col z-10 border-t border-slate-200/80 dark:border-slate-800 pb-safe`}
+          {(title || subtitle) && (
+            <View style={[styles.header, { borderBottomColor: colors.border }]}>
+              <View style={styles.headerTextWrap}>
+                {title ? (
+                  <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle ? (
+                  <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
+                accessibilityLabel="Tutup"
+              >
+                <X size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
+          )}
+
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            {/* Grab / Drag handle */}
-            <div className="w-full flex items-center justify-center pt-3 pb-1 cursor-grab active:cursor-grabbing">
-              <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-            </div>
-
-            {/* Header */}
-            {(title || subtitle) && (
-              <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="min-w-0 pr-2">
-                  {title && (
-                    <h3 className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                      {title}
-                    </h3>
-                  )}
-                  {subtitle && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {subtitle}
-                    </p>
-                  )}
-                </div>
-                <button
-                  onClick={onClose}
-                  className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center active:scale-90 transition-transform shrink-0"
-                  aria-label="Tutup"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Scrollable Content Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 overscroll-contain">
-              {children}
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+            {children}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+  },
+  sheet: {
+    maxHeight: '88%',
+    borderTopLeftRadius: RADIUS.xxl,
+    borderTopRightRadius: RADIUS.xxl,
+    borderTopWidth: 1,
+    elevation: 16,
+  },
+  handleRow: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  handle: {
+    width: 44,
+    height: 5,
+    borderRadius: RADIUS.full,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    borderBottomWidth: 1,
+  },
+  headerTextWrap: {
+    flex: 1,
+    paddingRight: SPACING.sm,
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  subtitle: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    flexGrow: 0,
+  },
+  bodyContent: {
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.lg,
+  },
+});

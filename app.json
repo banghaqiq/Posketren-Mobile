@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "POSKETREN NJ",
+    "slug": "posketren-nj",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1e3a8a"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "net.nuruljadid.posketren",
+      "buildNumber": "1",
+      "deploymentTarget": "15.0",
+      "infoPlist": {
+        "NSCameraUsageDescription": "POSKETREN NJ membutuhkan akses kamera untuk memindai barcode/QR resi paket dan mengambil foto bukti serah terima atau penyitaan.",
+        "NSPhotoLibraryUsageDescription": "POSKETREN NJ membutuhkan akses galeri foto untuk melampirkan foto bukti serah terima, penyitaan, atau pengembalian paket.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "net.nuruljadid.posketren",
+      "versionCode": 1,
+      "minSdkVersion": 24,
+      "compileSdkVersion": 36,
+      "targetSdkVersion": 36,
+      "adaptiveIcon": {
+        "backgroundColor": "#1e3a8a",
+        "foregroundImage": "./assets/icon.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "POSKETREN NJ membutuhkan akses kamera untuk memindai barcode dan QR resi paket.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "POSKETREN NJ membutuhkan akses foto untuk mengunggah bukti serah terima paket.",
+          "cameraPermission": "POSKETREN NJ membutuhkan akses kamera untuk memotret bukti serah terima paket.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-sharing"
+    ]
+  }
+}

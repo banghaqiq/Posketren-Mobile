@@ -1,8 +1,27 @@
-'use client';
-import React, { useEffect, useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Html5Qrcode } from 'html5-qrcode';
-import { X, Camera, Flashlight, RefreshCw, AlertCircle, Keyboard } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  AlertCircle,
+  Camera,
+  Flashlight,
+  Keyboard,
+  RefreshCw,
+  SwitchCamera,
+  X,
+} from 'lucide-react-native';
+import { extractCleanTrackingNumber } from '../../utils/barcodeParser';
+import { RADIUS, SPACING } from '../../constants/theme';
 
 interface CameraScannerModalProps {
   isOpen: boolean;
@@ -10,6 +29,7 @@ interface CameraScannerModalProps {
   onScanSuccess: (decodedText: string) => void;
   title?: string;
   instructions?: string;
+  continuous?: boolean;
 }
 
 export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
@@ -17,194 +37,387 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   onClose,
   onScanSuccess,
   title = 'Pindai Barcode / QR Resi',
-  instructions = 'Arahkan kamera ke barcode resi paket atau QR Code santri',
+  instructions = 'Arahkan kamera ke barcode resi atau QR Code paket',
+  continuous = false,
 }) => {
-  const [hasCameraError, setHasCameraError] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [permission, requestPermission] = useCameraPermissions();
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [torch, setTorch] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const [manualCode, setManualCode] = useState('');
-  const [showManualInput, setShowManualInput] = useState(false);
-  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const [lastScanned, setLastScanned] = useState<string | null>(null);
+  const scanLockRef = useRef(false);
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    let html5QrCode: Html5Qrcode | null = null;
-
     if (isOpen) {
-      setHasCameraError(false);
-      setErrorMessage('');
-      setShowManualInput(false);
-
-      const startScanner = async () => {
-        try {
-          html5QrCode = new Html5Qrcode('mobile-barcode-reader');
-          scannerRef.current = html5QrCode;
-
-          const config = {
-            fps: 15,
-            qrbox: { width: 240, height: 240 },
-            aspectRatio: 1.0,
-          };
-
-          await html5QrCode.start(
-            { facingMode: 'environment' },
-            config,
-            (decodedText) => {
-              if (decodedText) {
-                // Play short feedback beep if supported
-                onScanSuccess(decodedText.trim());
-                onClose();
-              }
-            },
-            () => {
-              // Ignore standard frame miss errors
-            }
-          );
-        } catch (err: any) {
-          console.warn('Camera scanner initialization error:', err);
-          setHasCameraError(true);
-          setErrorMessage(
-            err?.message?.includes('Permission')
-              ? 'Izin akses kamera ditolak. Silakan izinkan kamera di browser atau gunakan input manual.'
-              : 'Kamera tidak dapat diakses atau sedang digunakan oleh aplikasi lain.'
-          );
-        }
-      };
-
-      // Slight delay to ensure DOM element is ready
-      const timer = setTimeout(startScanner, 200);
-
-      return () => {
-        clearTimeout(timer);
-        if (scannerRef.current && scannerRef.current.isScanning) {
-          scannerRef.current
-            .stop()
-            .then(() => scannerRef.current?.clear())
-            .catch(() => {});
-        }
-      };
+      scanLockRef.current = false;
+      if (!permission?.granted) {
+        requestPermission().catch(() => {});
+      }
+    } else if (cooldownTimerRef.current) {
+      clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
     }
-  }, [isOpen]);
+  }, [isOpen, permission?.granted, requestPermission]);
 
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (manualCode.trim()) {
-      onScanSuccess(manualCode.trim());
-      onClose();
+  const handleClose = () => {
+    setTorch(false);
+    setLastScanned(null);
+    setManualCode('');
+    setShowManual(false);
+    onClose();
+  };
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimerRef.current) {
+        clearTimeout(cooldownTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleBarcodeScanned = (result: BarcodeScanningResult) => {
+    if (scanLockRef.current || !result?.data) return;
+    const clean = extractCleanTrackingNumber(result.data);
+    if (!clean) return;
+
+    scanLockRef.current = true;
+    setLastScanned(clean);
+    onScanSuccess(clean);
+
+    if (continuous) {
+      // Prevent duplicate rapid frame fires on the same barcode
+      cooldownTimerRef.current = setTimeout(() => {
+        scanLockRef.current = false;
+      }, 1500);
+    } else {
+      handleClose();
     }
   };
 
+  const handleManualSubmit = () => {
+    const clean = extractCleanTrackingNumber(manualCode);
+    if (!clean) return;
+    onScanSuccess(clean);
+    setManualCode('');
+    if (!continuous) {
+      handleClose();
+    }
+  };
+
+  const permissionDenied = permission && !permission.granted;
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/85 backdrop-blur-md"
-          />
-
-          {/* Modal Content */}
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-            className="relative w-full max-h-[92dvh] bg-slate-900 text-white rounded-t-3xl shadow-2xl flex flex-col z-10 border-t border-slate-800 pb-safe overflow-hidden"
+    <Modal
+      visible={isOpen}
+      animationType="slide"
+      onRequestClose={handleClose}
+      statusBarTranslucent
+    >
+      <KeyboardAvoidingView
+        style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        {/* Top Bar */}
+        <View style={styles.topBar}>
+          <View style={styles.titleBlock}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={2}>
+              {instructions}
+            </Text>
+          </View>
+          <Pressable
+            onPress={handleClose}
+            style={styles.closeBtn}
+            accessibilityLabel="Tutup Scanner"
           >
-            {/* Grab Handle */}
-            <div className="w-full flex items-center justify-center pt-3 pb-1">
-              <div className="w-12 h-1.5 rounded-full bg-slate-700" />
-            </div>
+            <X size={20} color="#ffffff" />
+          </Pressable>
+        </View>
 
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
-              <div>
-                <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
-                  <Camera className="w-4 h-4 text-blue-400" />
-                  {title}
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">{instructions}</p>
-              </div>
-              <button
-                onClick={onClose}
-                className="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center active:scale-90 transition-transform"
-                aria-label="Tutup Kamera"
+        {/* Camera Viewport or Manual Input */}
+        <View style={styles.viewportWrap}>
+          {showManual ? (
+            <View style={styles.manualCard}>
+              <Keyboard size={28} color="#60a5fa" />
+              <Text style={styles.manualTitle}>Input Resi Manual</Text>
+              <Text style={styles.manualDesc}>
+                Ketik atau tempel nomor resi jika kamera tidak dapat membaca label yang rusak.
+              </Text>
+              <TextInput
+                value={manualCode}
+                onChangeText={setManualCode}
+                placeholder="Contoh: JT9812739121ID"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="characters"
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={handleManualSubmit}
+                style={styles.manualInput}
+              />
+              <Pressable
+                onPress={handleManualSubmit}
+                style={[styles.primaryBtn, !manualCode.trim() && styles.disabledBtn]}
+                disabled={!manualCode.trim()}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                <Text style={styles.primaryBtnText}>Gunakan Kode Resi</Text>
+              </Pressable>
+            </View>
+          ) : permissionDenied ? (
+            <View style={styles.permissionBox}>
+              <AlertCircle size={36} color="#f87171" />
+              <Text style={styles.permTitle}>Izin Kamera Dibutuhkan</Text>
+              <Text style={styles.permDesc}>
+                Berikan izin akses kamera untuk memindai barcode & QR resi secara langsung, atau gunakan input manual.
+              </Text>
+              <Pressable onPress={() => requestPermission()} style={styles.primaryBtn}>
+                <RefreshCw size={16} color="#ffffff" />
+                <Text style={styles.primaryBtnText}>Izinkan Kamera</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.cameraContainer}>
+              <CameraView
+                style={StyleSheet.absoluteFill}
+                facing={facing}
+                enableTorch={torch}
+                barcodeScannerSettings={{
+                  barcodeTypes: [
+                    'qr',
+                    'code128',
+                    'code39',
+                    'code93',
+                    'ean13',
+                    'ean8',
+                    'codabar',
+                    'itf14',
+                    'pdf417',
+                  ],
+                }}
+                onBarcodeScanned={handleBarcodeScanned}
+              />
+              {/* Active Scan Frame Overlay */}
+              <View pointerEvents="none" style={styles.overlayFrame}>
+                <View style={styles.reticle}>
+                  <View style={[styles.corner, styles.tl]} />
+                  <View style={[styles.corner, styles.tr]} />
+                  <View style={[styles.corner, styles.bl]} />
+                  <View style={[styles.corner, styles.br]} />
+                </View>
+                <View style={styles.activePill}>
+                  <Camera size={13} color="#34d399" />
+                  <Text style={styles.activePillText}>
+                    {lastScanned ? `Terbaca: ${lastScanned}` : 'Kamera Aktif • Arahkan ke Barcode/QR'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
 
-            {/* Viewfinder / Scanner Area */}
-            <div className="relative p-5 flex flex-col items-center">
-              {!hasCameraError && !showManualInput && (
-                <div className="relative w-full max-w-[280px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-blue-500/80 shadow-inner flex items-center justify-center">
-                  <div id="mobile-barcode-reader" className="w-full h-full" />
+        {/* Bottom Controls */}
+        <View style={styles.controlsBar}>
+          <Pressable
+            onPress={() => setTorch((v) => !v)}
+            style={[styles.ctrlBtn, torch && styles.ctrlBtnActive]}
+            disabled={showManual || !!permissionDenied}
+          >
+            <Flashlight size={18} color="#ffffff" />
+            <Text style={styles.ctrlText}>{torch ? 'Senter On' : 'Senter'}</Text>
+          </Pressable>
 
-                  {/* Laser scan animation overlay */}
-                  <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent shadow-[0_0_8px_#ef4444] animate-pulse pointer-events-none" />
+          <Pressable
+            onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))}
+            style={styles.ctrlBtn}
+            disabled={showManual || !!permissionDenied}
+          >
+            <SwitchCamera size={18} color="#ffffff" />
+            <Text style={styles.ctrlText}>Balik</Text>
+          </Pressable>
 
-                  {/* Corner Guides */}
-                  <div className="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-blue-400 pointer-events-none" />
-                  <div className="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-blue-400 pointer-events-none" />
-                  <div className="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-blue-400 pointer-events-none" />
-                  <div className="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-blue-400 pointer-events-none" />
-                </div>
-              )}
-
-              {/* Error State or Manual Input */}
-              {(hasCameraError || showManualInput) && (
-                <div className="w-full max-w-sm py-4">
-                  {hasCameraError && (
-                    <div className="p-3.5 mb-4 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-300 text-xs flex items-start gap-2.5">
-                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                      <p className="leading-relaxed">{errorMessage}</p>
-                    </div>
-                  )}
-
-                  <form onSubmit={handleManualSubmit} className="space-y-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                        Ketik Nomor Resi / Barcode Manual:
-                      </label>
-                      <input
-                        type="text"
-                        autoFocus
-                        placeholder="Contoh: JNT-8829102910"
-                        value={manualCode}
-                        onChange={(e) => setManualCode(e.target.value)}
-                        className="w-full px-3.5 py-3 text-sm font-mono bg-slate-800 border border-slate-700 rounded-xl focus:outline-none focus:border-blue-500 text-white placeholder-slate-500"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={!manualCode.trim()}
-                      className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-blue-600/30 active:scale-95 transition-transform"
-                    >
-                      Gunakan Kode Manual
-                    </button>
-                  </form>
-                </div>
-              )}
-
-              {/* Controls Toggle */}
-              {!hasCameraError && (
-                <div className="mt-4 flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowManualInput(!showManualInput)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 flex items-center gap-2 active:scale-95 transition-transform"
-                  >
-                    <Keyboard className="w-3.5 h-3.5 text-blue-400" />
-                    <span>{showManualInput ? 'Beralih ke Kamera' : 'Ketik Manual'}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+          <Pressable
+            onPress={() => setShowManual((v) => !v)}
+            style={[styles.ctrlBtn, showManual && styles.ctrlBtnActive]}
+          >
+            <Keyboard size={18} color="#ffffff" />
+            <Text style={styles.ctrlText}>{showManual ? 'Kamera' : 'Manual'}</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#020617',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    gap: 12,
+  },
+  titleBlock: {
+    flex: 1,
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  subtitle: {
+    color: '#94a3b8',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.full,
+    backgroundColor: '#1e293b',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewportWrap: {
+    flex: 1,
+    marginHorizontal: SPACING.lg,
+    borderRadius: RADIUS.xxl,
+    overflow: 'hidden',
+    backgroundColor: '#0f172a',
+    justifyContent: 'center',
+  },
+  cameraContainer: {
+    flex: 1,
+  },
+  overlayFrame: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+  },
+  reticle: {
+    width: 240,
+    height: 240,
+    position: 'relative',
+  },
+  corner: {
+    position: 'absolute',
+    width: 32,
+    height: 32,
+    borderColor: '#3b82f6',
+  },
+  tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 12 },
+  tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 12 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 12 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 12 },
+  activePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADIUS.full,
+  },
+  activePillText: {
+    color: '#e2e8f0',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  permissionBox: {
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+  },
+  permTitle: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  permDesc: {
+    color: '#94a3b8',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  manualCard: {
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+  },
+  manualTitle: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  manualDesc: {
+    color: '#94a3b8',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  manualInput: {
+    width: '100%',
+    minHeight: 48,
+    backgroundColor: '#1e293b',
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 14,
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  primaryBtn: {
+    minHeight: 46,
+    paddingHorizontal: 20,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#2563eb',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+  },
+  disabledBtn: {
+    opacity: 0.5,
+  },
+  primaryBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  controlsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+    gap: 10,
+  },
+  ctrlBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADIUS.lg,
+    backgroundColor: '#1e293b',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  ctrlBtnActive: {
+    backgroundColor: '#2563eb',
+  },
+  ctrlText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+});
