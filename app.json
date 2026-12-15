@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "POSKETREN NJ",
+    "name": "Paket In",
     "slug": "posketren-nj",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,7 +9,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1e3a8a"
+      "backgroundColor": "#ffffff"
     },
     "ios": {
       "supportsTablet": true,
@@ -17,8 +17,8 @@
       "buildNumber": "1",
       "deploymentTarget": "15.0",
       "infoPlist": {
-        "NSCameraUsageDescription": "POSKETREN NJ membutuhkan akses kamera untuk memindai barcode/QR resi paket dan mengambil foto bukti serah terima atau penyitaan.",
-        "NSPhotoLibraryUsageDescription": "POSKETREN NJ membutuhkan akses galeri foto untuk melampirkan foto bukti serah terima, penyitaan, atau pengembalian paket.",
+        "NSCameraUsageDescription": "Paket In membutuhkan akses kamera untuk memindai barcode/QR resi paket dan mengambil foto bukti serah terima atau penyitaan.",
+        "NSPhotoLibraryUsageDescription": "Paket In membutuhkan akses galeri foto untuk melampirkan foto bukti serah terima, penyitaan, atau pengembalian paket.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -29,8 +29,8 @@
       "compileSdkVersion": 36,
       "targetSdkVersion": 36,
       "adaptiveIcon": {
-        "backgroundColor": "#1e3a8a",
-        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -48,15 +48,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "POSKETREN NJ membutuhkan akses kamera untuk memindai barcode dan QR resi paket.",
+          "cameraPermission": "Paket In membutuhkan akses kamera untuk memindai barcode dan QR resi paket.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "POSKETREN NJ membutuhkan akses foto untuk mengunggah bukti serah terima paket.",
-          "cameraPermission": "POSKETREN NJ membutuhkan akses kamera untuk memotret bukti serah terima paket.",
+          "photosPermission": "Paket In membutuhkan akses foto untuk mengunggah bukti serah terima paket.",
+          "cameraPermission": "Paket In membutuhkan akses kamera untuk memotret bukti serah terima paket.",
           "microphonePermission": false
         }
       ],

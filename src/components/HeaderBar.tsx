@@ -1,7 +1,7 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LogOut, Menu, Moon, Package, Sun } from 'lucide-react-native';
+import { LogOut, Menu, Moon, Sun } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { RADIUS, SPACING } from '../constants/theme';
@@ -55,15 +55,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ title, onOpenDrawer }) => 
             <Menu size={18} color={colors.text} />
           </Pressable>
         )}
-        <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-          <Package size={18} color="#ffffff" />
+        <View style={[styles.logoBox, { backgroundColor: '#ffffff', borderColor: colors.border, borderWidth: 1 }]}>
+          <Image
+            source={require('../../assets/favicon.webp')}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
         </View>
         <View style={styles.titleWrap}>
           <View style={styles.brandRow}>
-            <Text style={[styles.brandText, { color: colors.text }]}>POSKETREN</Text>
-            <View style={[styles.njBadge, { backgroundColor: colors.primaryDark }]}>
-              <Text style={styles.njText}>NJ</Text>
-            </View>
+            <Text style={[styles.brandText, { color: colors.text }]}>Paket In</Text>
           </View>
           <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
             {title}
@@ -128,6 +129,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  logoImage: {
+    width: 30,
+    height: 30,
   },
   titleWrap: {
     flex: 1,

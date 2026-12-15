@@ -118,7 +118,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <View style={[styles.banner, { backgroundColor: colors.primaryDark }]}>
         <View style={styles.bannerTop}>
           <View style={styles.pill}>
-            <Text style={styles.pillText}>POSKETREN NJ</Text>
+            <Text style={styles.pillText}>Paket In</Text>
           </View>
           <Pressable
             onPress={loadData}

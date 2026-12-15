@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,7 +20,6 @@ import {
   EyeOff,
   Lock,
   Moon,
-  Package,
   RotateCcw,
   Server,
   Sun,
@@ -126,11 +126,15 @@ export const LoginScreen: React.FC = () => {
         {/* Top Bar */}
         <View style={styles.topBar}>
           <View style={styles.brandRow}>
-            <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-              <Package size={18} color="#ffffff" />
+            <View style={[styles.logoBox, { backgroundColor: '#ffffff', borderColor: colors.border, borderWidth: 1 }]}>
+              <Image
+                source={require('../../assets/logo-aplikasi.webp')}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
             </View>
             <View>
-              <Text style={[styles.brandName, { color: colors.text }]}>POSKETREN NJ</Text>
+              <Text style={[styles.brandName, { color: colors.text }]}>Paket In</Text>
               <Text style={[styles.brandSub, { color: colors.textMuted }]}>PP. Nurul Jadid</Text>
             </View>
           </View>
@@ -174,7 +178,7 @@ export const LoginScreen: React.FC = () => {
             <View style={[styles.badge, { backgroundColor: colors.primarySoft }]}>
               <Text style={[styles.badgeText, { color: colors.primary }]}>PORTAL PETUGAS NATIVE</Text>
             </View>
-            <Text style={[styles.title, { color: colors.text }]}>Masuk ke POSKETREN</Text>
+            <Text style={[styles.title, { color: colors.text }]}>Masuk ke Paket In</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
               Gunakan akun resmi Petugas Pos, Biro Keamanan, atau Administrator.
             </Text>
@@ -277,7 +281,7 @@ export const LoginScreen: React.FC = () => {
         </View>
 
         <Text style={[styles.footerText, { color: colors.textMuted }]}>
-          POSKETREN NJ • Pondok Pesantren Nurul Jadid Paiton
+          Paket In • Pondok Pesantren Nurul Jadid Paiton
         </Text>
       </ScrollView>
 
@@ -392,11 +396,16 @@ const styles = StyleSheet.create({
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logoBox: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  logoImage: {
+    width: 40,
+    height: 40,
   },
   brandName: { fontSize: 15, fontWeight: '900' },
   brandSub: { fontSize: 11, fontWeight: '600' },

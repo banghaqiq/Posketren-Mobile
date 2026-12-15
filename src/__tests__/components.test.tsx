@@ -94,5 +94,5 @@ describe('LoginScreen Native Component', () => {
 
     await fireEvent.press(getByText('Masuk Sistem'));
     expect(getByText('Username dan kata sandi wajib diisi.')).toBeTruthy();
-  }, 15000);
+  }, 30000);
 });

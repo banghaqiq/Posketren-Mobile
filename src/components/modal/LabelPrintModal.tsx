@@ -70,7 +70,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
 <body>
   <div class="box">
     <div class="hdr">
-      <div><div class="title">POSKETREN NURUL JADID</div><div class="sub">Paiton Probolinggo Jawa Timur</div></div>
+      <div><div class="title">Paket In</div><div class="sub">Pondok Pesantren Nurul Jadid</div></div>
       <div class="badge">PENERIMA / PAKET</div>
     </div>
     <div class="name">${escapeHtml(recipientName)}</div>
@@ -82,7 +82,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
   <div class="cut">--- GUNTING DI SINI (ARSIP LOKET) ---</div>
   <div class="box">
     <div class="hdr">
-      <div><div class="title">POSKETREN NURUL JADID</div><div class="sub">Arsip Serah Terima Santri</div></div>
+      <div><div class="title">Paket In</div><div class="sub">Arsip Serah Terima Santri</div></div>
       <div class="badge">ARSIP POS</div>
     </div>
     <div class="name">${escapeHtml(recipientName)}</div>
@@ -166,7 +166,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
           <View style={[styles.labelBox, { borderColor: colors.text, backgroundColor: colors.surface }]}>
             <View style={[styles.labelHdr, { borderBottomColor: colors.border }]}>
               <View>
-                <Text style={[styles.brand, { color: colors.text }]}>POSKETREN NURUL JADID</Text>
+                <Text style={[styles.brand, { color: colors.text }]}>Paket In</Text>
                 <Text style={[styles.brandSub, { color: colors.textMuted }]}>Paiton Probolinggo</Text>
               </View>
               <View style={[styles.copyPill, { borderColor: colors.text }]}>

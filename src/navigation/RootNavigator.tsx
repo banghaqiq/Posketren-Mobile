@@ -115,7 +115,7 @@ export const RootNavigator: React.FC = () => {
       <View style={[styles.splash, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.splashText, { color: colors.textMuted }]}>
-          Memuat Sistem POSKETREN NJ...
+          Memuat Sistem Paket In...
         </Text>
       </View>
     );
@@ -144,7 +144,7 @@ export const RootNavigator: React.FC = () => {
         screenOptions={({ route }) => ({
           header: () => (
             <HeaderBar
-              title={SCREEN_TITLES[route.name] || 'POSKETREN NJ'}
+              title={SCREEN_TITLES[route.name] || 'Paket In'}
               onOpenDrawer={() => setDrawerOpen(true)}
             />
           ),
@@ -267,7 +267,7 @@ export const RootNavigator: React.FC = () => {
             screenOptions={({ route }) => ({
               header: () => (
                 <HeaderBar
-                  title={SCREEN_TITLES[route.name] || 'POSKETREN NJ'}
+                  title={SCREEN_TITLES[route.name] || 'Paket In'}
                   onOpenDrawer={() => setDrawerOpen(true)}
                 />
               ),
@@ -365,7 +365,7 @@ export const RootNavigator: React.FC = () => {
                 <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
                   <View>
                     <Text style={[styles.drawerTitle, { color: colors.text }]}>Menu & Master Data</Text>
-                    <Text style={[styles.drawerSub, { color: colors.textMuted }]}>POSKETREN Nurul Jadid</Text>
+                    <Text style={[styles.drawerSub, { color: colors.textMuted }]}>Paket In • Nurul Jadid</Text>
                   </View>
                   <Pressable
                     onPress={() => setDrawerOpen(false)}

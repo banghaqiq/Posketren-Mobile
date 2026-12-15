@@ -1,5 +1,4 @@
-
-name: POSKETREN Android Build
+name: Paket In — Android Release Build
 
 on:
   push:
@@ -7,92 +6,225 @@ on:
   pull_request:
     branches: ["main"]
   workflow_dispatch:
+    inputs:
+      backend_url:
+        description: "URL Server Backend (tanpa /api)"
+        required: false
+        default: "https://posketren-backend-production.up.railway.app"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build APK and AAB
+    name: Build Release APK and AAB
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout repository
+      # 1. Checkout Repository
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
-      # 2. Setup Node.js
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      # 2. Setup Node.js 22 (Required by React Native 0.88.2 engines)
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
 
-      # 3. Setup Java JDK 21
+      # 3. Install Dependencies from Lockfile
+      - name: Install Dependencies
+        run: npm ci
+
+      # 4. Run TypeScript, Lint & Unit Tests
+      - name: Verify TypeScript, ESLint & Jest
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test -- --watchAll=false
+
+      # 5. Setup Java JDK 21 (Required by Gradle 9.4.1 & AGP 9.2.1)
       - name: Setup Java JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
           cache-dependency-path: android/gradle/wrapper/gradle-wrapper.properties
 
-      # 4. Install dependencies
-      - name: Install Dependencies
-        run: npm ci
+      # 6. Setup Android SDK & Accept Licenses
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      # 5. Set Gradle wrapper permission
-      - name: Set Gradle Permission
-        working-directory: android
-        run: chmod +x gradlew
-
-      # 6. Verify build environment
+      # 7. Verify Java & Gradle Wrapper
       - name: Verify Build Environment
         working-directory: android
         run: |
-          node --version
-          npm --version
+          chmod +x gradlew
           java -version
           ./gradlew --version
 
-      # 7. Generate Debug Keystore
-      - name: Generate Debug Keystore
+      
+      # 8. Configure Release Signing
+      - name: Prepare Signing Keystore
+        shell: bash
+        env:
+          POSKETREN_KEYSTORE_BASE64: ${{ secrets.POSKETREN_KEYSTORE_BASE64 }}
+          POSKETREN_KEYSTORE_PASSWORD: ${{ secrets.POSKETREN_KEYSTORE_PASSWORD }}
+          POSKETREN_KEY_ALIAS: ${{ secrets.POSKETREN_KEY_ALIAS }}
+          POSKETREN_KEY_PASSWORD: ${{ secrets.POSKETREN_KEY_PASSWORD }}
         run: |
-          mkdir -p android/app
+          set -euo pipefail
 
-          if [ ! -f android/app/debug.keystore ]; then
+          KEYSTORE_PATH="${RUNNER_TEMP}/posketren-release.keystore"
+
+          if [ -n "${POSKETREN_KEYSTORE_BASE64:-}" ]; then
+
+            # Production signing requires all four credentials.
+            : "${POSKETREN_KEYSTORE_PASSWORD:?Missing keystore password}"
+            : "${POSKETREN_KEY_ALIAS:?Missing key alias}"
+            : "${POSKETREN_KEY_PASSWORD:?Missing key password}"
+
+            printf '%s' "$POSKETREN_KEYSTORE_BASE64" \
+              | base64 --decode > "$KEYSTORE_PATH"
+
+            test -s "$KEYSTORE_PATH"
+
+            # Validate keystore and alias.
+            keytool -list \
+              -keystore "$KEYSTORE_PATH" \
+              -storepass "$POSKETREN_KEYSTORE_PASSWORD" \
+              -alias "$POSKETREN_KEY_ALIAS" >/dev/null
+
+            echo "SIGNING_MODE=production" >> "$GITHUB_ENV"
+
+            echo "POSKETREN_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "POSKETREN_KEYSTORE_PASSWORD=$POSKETREN_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "POSKETREN_KEY_ALIAS=$POSKETREN_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "POSKETREN_KEY_PASSWORD=$POSKETREN_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+            echo "Production keystore validated."
+
+          else
+
+            # Temporary signing for PR or testing only.
+            echo "::warning::Production keystore unavailable. Using temporary debug signing."
+
+            KEYSTORE_PATH="${GITHUB_WORKSPACE}/android/app/posketren-test.keystore"
+
             keytool -genkeypair -v \
-              -storetype JKS \
-              -keystore android/app/debug.keystore \
+              -keystore "$KEYSTORE_PATH" \
               -storepass android \
               -alias androiddebugkey \
               -keypass android \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=POSKETREN Test,O=POSKETREN,C=ID"
+
+            echo "SIGNING_MODE=test-debug-keystore" >> "$GITHUB_ENV"
+
+            echo "POSKETREN_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "POSKETREN_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "POSKETREN_KEY_ALIAS=androiddebugkey" >> "$GITHUB_ENV"
+            echo "POSKETREN_KEY_PASSWORD=android" >> "$GITHUB_ENV"
+
           fi
 
-      # 8. Build APK and AAB
-      - name: Build APK and AAB
-        working-directory: android
-        run: |
-          ./gradlew assembleDebug bundleRelease --no-daemon
 
-      # 9. Upload APK
-      - name: Upload Android APK
+      # 9. Build Standalone Release APKs (per-ABI + Universal) and Release AAB
+      # Run assembleRelease and bundleRelease separately so ABI splits apply to APKs without conflicting with AAB bundling.
+      - name: Build Release APKs and AAB
+        working-directory: android
+        
+        env:
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_BACKEND_URL: ${{ github.event.inputs.backend_url || vars.EXPO_PUBLIC_BACKEND_URL || 'https://posketren-backend-production.up.railway.app' }}
+          POSKETREN_REQUIRE_PRODUCTION_SIGNING: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+
+        run: |
+          ./gradlew assembleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon
+
+      # 10. Verify Embedded JavaScript Bundle & Report Sizes Inside Release APKs and AAB
+      - name: Verify Release Bundle & Packaging
+        shell: bash
+        run: |
+          AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$AAB_PATH" || { echo "Missing $AAB_PATH"; exit 1; }
+
+          APKS=(android/app/build/outputs/apk/release/app-*-release.apk)
+          test -f "${APKS[0]}" || { echo "Missing release APKs"; exit 1; }
+
+          ls -lh "${APKS[@]}" "$AAB_PATH"
+
+          for apk in "${APKS[@]}"; do
+            echo "Checking $apk..."
+            unzip -l "$apk" | grep "assets/index.android.bundle" || {
+              echo "ERROR: assets/index.android.bundle missing from $apk!"; exit 1;
+            }
+            unzip -l "$apk" | grep "AndroidManifest.xml" || {
+              echo "ERROR: AndroidManifest.xml missing from $apk!"; exit 1;
+            }
+          done
+
+          echo "Checking index.android.bundle inside AAB..."
+          unzip -l "$AAB_PATH" | grep "base/assets/index.android.bundle" || {
+            echo "ERROR: base/assets/index.android.bundle missing from AAB!"; exit 1;
+          }
+
+          echo "Checking AndroidManifest.xml inside AAB..."
+          unzip -l "$AAB_PATH" | grep "base/manifest/AndroidManifest.xml" || {
+            echo "ERROR: base/manifest/AndroidManifest.xml missing from AAB!"; exit 1;
+          }
+
+          {
+            echo "### Paket In Android Release Artifacts"
+            echo "| Artifact | Size |"
+            echo "|---|---|"
+            for f in "${APKS[@]}" "$AAB_PATH"; do
+              echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) |"
+            done
+            echo ""
+            echo "**Signing mode:** \`${SIGNING_MODE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Signing mode used: ${SIGNING_MODE}"
+          
+          # Verify APK signatures using Android SDK apksigner.
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" \
+            -type f -name apksigner | sort -V | tail -n 1)"
+
+          test -x "$APKSIGNER" || {
+            echo "ERROR: apksigner not found"
+            exit 1
+          }
+
+          for apk in "${APKS[@]}"; do
+            echo "Verifying APK signature: $apk"
+            "$APKSIGNER" verify --verbose "$apk"
+          done
+
+          # Verify AAB signature.
+          echo "Verifying AAB signature..."
+          jarsigner -verify "$AAB_PATH"
+
+          echo "All artifact signature checks passed."
+
+
+      # 11. Upload Standalone Release Artifacts
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: POSKETREN-APK
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: PAKET-IN-RELEASE-APK
+          path: android/app/build/outputs/apk/release/app-*-release.apk
           if-no-files-found: error
           retention-days: 14
 
-      # 10. Upload AAB
-      - name: Upload Android AAB
+      - name: Upload Release AAB
         uses: actions/upload-artifact@v4
         with:
-          name: POSKETREN-AAB
-          path: android/app/build/outputs/bundle/release/*.aab
+          name: PAKET-IN-RELEASE-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
