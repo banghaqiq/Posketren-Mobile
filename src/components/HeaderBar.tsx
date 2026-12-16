@@ -1,9 +1,11 @@
-import React from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LogOut, Menu, Moon, Sun } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { ConfirmModal } from './ui/FormFields';
+import { getRoleLabel } from '../utils/pengasuh';
 import { RADIUS, SPACING } from '../constants/theme';
 
 interface HeaderBarProps {
@@ -15,23 +17,22 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ title, onOpenDrawer }) => 
   const { currentUser, logout } = useAuth();
   const { theme, colors, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
   const roleInfo = (() => {
+    const label = getRoleLabel(currentUser?.role);
     switch (currentUser?.role) {
       case 'admin':
-        return { label: 'Admin', bg: colors.primarySoft, text: colors.primary };
+        return { label, bg: colors.primarySoft, text: colors.primary };
       case 'keamanan':
-        return { label: 'Keamanan', bg: colors.dangerSoft, text: colors.danger };
+        return { label, bg: colors.dangerSoft, text: colors.danger };
       default:
-        return { label: 'Petugas', bg: colors.successSoft, text: colors.success };
+        return { label, bg: colors.successSoft, text: colors.success };
     }
   })();
 
   const confirmLogout = () => {
-    Alert.alert('Keluar Akun', 'Yakin ingin keluar dari akun petugas?', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: () => logout() },
-    ]);
+    setConfirmLogoutOpen(true);
   };
 
   return (
@@ -66,7 +67,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ title, onOpenDrawer }) => 
           <View style={styles.brandRow}>
             <Text style={[styles.brandText, { color: colors.text }]}>Paket In</Text>
           </View>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text
+            style={[styles.subtitle, { color: colors.textMuted }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
             {title}
           </Text>
         </View>
@@ -104,6 +110,20 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ title, onOpenDrawer }) => 
           </Pressable>
         )}
       </View>
+
+      <ConfirmModal
+        isOpen={confirmLogoutOpen}
+        title="Keluar Akun"
+        message="Yakin ingin keluar dari akun petugas?"
+        confirmLabel="Keluar"
+        cancelLabel="Batal"
+        destructive
+        onCancel={() => setConfirmLogoutOpen(false)}
+        onConfirm={() => {
+          setConfirmLogoutOpen(false);
+          void logout();
+        }}
+      />
     </View>
   );
 };

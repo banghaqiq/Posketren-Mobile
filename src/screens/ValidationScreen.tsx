@@ -29,12 +29,13 @@ import {
   ChipGroup,
   PrimaryButton,
   SectionLabel,
+  SegmentedControl,
 } from '../components/ui/FormFields';
 import { PackageCard } from '../components/ui/PackageCard';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { CameraScannerModal } from '../components/modal/CameraScannerModal';
 import { pickImageFromCamera, pickImageFromLibrary } from '../utils/imageUtils';
-import { isKeluargaPengasuh } from '../utils/pengasuh';
+import { formatTitleCase, isKeluargaPengasuh } from '../utils/pengasuh';
 import { RADIUS, SPACING } from '../constants/theme';
 
 interface ValidationScreenProps {
@@ -249,6 +250,13 @@ export const ValidationScreen: React.FC<ValidationScreenProps> = ({ onOpenLabelP
           operator: currentUser?.name,
         });
         showToast(`Paket ${selectedPkg.id} disalurkan ke Pengurus Asrama`, 'success');
+        setPackages((prev) =>
+          statusFilter === 'diterima_petugas'
+            ? prev.filter((p) => p.id !== selectedPkg.id)
+            : prev.map((p) =>
+                p.id === selectedPkg.id ? { ...p, status: 'diterima_pengurus' } : p
+              )
+        );
       } else {
         const now = new Date();
         const timeFormatted = `${now.toLocaleDateString('id-ID')} ${now.toLocaleTimeString('id-ID', {
@@ -264,11 +272,11 @@ export const ValidationScreen: React.FC<ValidationScreenProps> = ({ onOpenLabelP
           operator: currentUser?.name,
         });
         showToast(`Serah terima ${selectedPkg.id} selesai!`, 'success');
+        setPackages((prev) => prev.filter((p) => p.id !== selectedPkg.id));
       }
 
       setSelectedPkg(null);
       setProofDataUrl(null);
-      fetchPackages();
       refreshCounts();
     } catch (err: any) {
       showToast(err?.response?.data?.message || 'Gagal memproses validasi', 'error');
@@ -362,12 +370,14 @@ export const ValidationScreen: React.FC<ValidationScreenProps> = ({ onOpenLabelP
             />
 
             <ChipGroup
+              wrap
+              variant="soft"
               selected={statusFilter}
               onSelect={(v) => setStatusFilter(v as any)}
               options={[
                 { label: `Semua Aktif (${packages.length})`, value: 'pending' },
                 { label: 'Di Pos Paket', value: 'diterima_petugas' },
-                { label: 'Di Pengurus Asrama', value: 'diterima_pengurus' },
+                { label: 'Di Asrama', value: 'diterima_pengurus' },
               ]}
             />
           </View>
@@ -398,7 +408,11 @@ export const ValidationScreen: React.FC<ValidationScreenProps> = ({ onOpenLabelP
         isOpen={!!selectedPkg}
         onClose={() => setSelectedPkg(null)}
         title="Validasi & Penyerahan Paket"
-        subtitle={selectedPkg ? `${selectedPkg.trackingNumber} • ${selectedPkg.recipientName}` : undefined}
+        subtitle={
+          selectedPkg
+            ? `${selectedPkg.trackingNumber} • ${formatTitleCase(selectedPkg.recipientName)}`
+            : undefined
+        }
       >
         {selectedPkg && (
           <View style={styles.sheetWrap}>
@@ -412,12 +426,12 @@ export const ValidationScreen: React.FC<ValidationScreenProps> = ({ onOpenLabelP
             )}
 
             <SectionLabel label="Tahap Penyaluran" />
-            <ChipGroup
+            <SegmentedControl
               selected={actionType}
               onSelect={(v) => setActionType(v as 'to_asrama' | 'to_santri')}
               options={[
-                { label: 'Salurkan ke Pengurus Asrama', value: 'to_asrama' },
-                { label: 'Serahkan Langsung ke Santri', value: 'to_santri' },
+                { label: 'Ke Pengurus Asrama', value: 'to_asrama' },
+                { label: 'Ke Santri', value: 'to_santri' },
               ]}
             />
 
@@ -432,6 +446,8 @@ export const ValidationScreen: React.FC<ValidationScreenProps> = ({ onOpenLabelP
 
                 <SectionLabel label="Kondisi Paket Saat Diserahkan" />
                 <ChipGroup
+                  wrap
+                  variant="soft"
                   selected={kondisi}
                   onSelect={(v) => setKondisi(v as 'baik' | 'rusak')}
                   options={[

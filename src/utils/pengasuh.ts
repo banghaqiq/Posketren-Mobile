@@ -41,3 +41,63 @@ export function getStatusLabel(status: string): string {
       return status;
   }
 }
+
+const UPPERCASE_WORDS = new Set(['KH.', 'H.', 'HJ.', 'UST.', 'NY.', 'R.', 'M.', 'S.PD', 'S.AG', 'NIUP', 'RTS', 'J&T', 'JNE', 'ID']);
+
+export function formatTitleCase(value?: string | null): string {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  return raw
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return '';
+      if (word.startsWith('[') && word.endsWith(']')) return word;
+      const prefix = word.startsWith('[') ? '[' : '';
+      const suffix = word.endsWith(']') ? ']' : '';
+      const core = word.slice(prefix.length, word.length - suffix.length);
+      if (!core) return word;
+      const upper = core.toUpperCase();
+      if (UPPERCASE_WORDS.has(upper)) return `${prefix}${upper}${suffix}`;
+      if (core.includes('.')) {
+        return (
+          prefix +
+          core
+            .split('.')
+            .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : ''))
+            .join('.') +
+          suffix
+        );
+      }
+      if (core.includes('-')) {
+        return (
+          prefix +
+          core
+            .split('-')
+            .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : ''))
+            .join('-') +
+          suffix
+        );
+      }
+      return `${prefix}${core.charAt(0).toUpperCase()}${core.slice(1).toLowerCase()}${suffix}`;
+    })
+    .join(' ');
+}
+
+export function getRoleLabel(role?: string | null): string {
+  switch (role) {
+    case 'admin':
+      return 'Administrator';
+    case 'keamanan':
+      return 'Biro Keamanan';
+    case 'petugaspos':
+      return 'Petugas Pos';
+    default:
+      return role ? formatTitleCase(role) : 'Petugas Pos';
+  }
+}
+
+export function formatWilayahName(wilayah?: string | null): string {
+  const clean = (wilayah || '').trim();
+  if (!clean) return '-';
+  return clean.replace(/^Wilayah\s+/i, '');
+}

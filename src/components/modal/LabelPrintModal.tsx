@@ -56,28 +56,28 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
 <meta charset="utf-8" />
 <style>
   @page { size: ${pageW} ${pageH}; margin: 0; }
-  body { margin: 0; padding: 4mm; font-family: sans-serif; color: #000; }
-  .box { border: 1.5px solid #000; border-radius: 4px; padding: 3.5mm; margin-bottom: 3mm; }
-  .hdr { display: flex; justify-content: space-between; border-bottom: 1.5px solid #000; padding-bottom: 2mm; margin-bottom: 2mm; }
-  .title { font-weight: 900; font-size: 11pt; }
-  .sub { font-size: 7.5pt; }
-  .badge { font-size: 7.5pt; font-weight: 800; border: 1px solid #000; padding: 1px 4px; }
-  .name { font-size: 12pt; font-weight: 900; margin-bottom: 1.5mm; }
-  .line { font-size: 8.5pt; margin-bottom: 1mm; }
-  .cut { text-align: center; font-size: 7.5pt; border-top: 1px dashed #666; margin: 2.5mm 0; padding-top: 1mm; }
+  body { margin: 0; padding: 4mm; font-family: sans-serif; color: #000; background: #fff; font-weight: 400; }
+  .box { border: 1px solid #000; border-radius: 3px; padding: 3.5mm; margin-bottom: 3mm; }
+  .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #000; padding-bottom: 2mm; margin-bottom: 2mm; }
+  .title { font-weight: 400; font-size: 10.5pt; }
+  .sub { font-size: 7.5pt; font-weight: 400; }
+  .badge { font-size: 7.5pt; font-weight: 400; border: 1px solid #000; padding: 1px 4px; }
+  .name { font-size: 12pt; font-weight: 700; margin-bottom: 1.5mm; }
+  .line { font-size: 8.5pt; font-weight: 400; margin-bottom: 1mm; }
+  .cut { text-align: center; font-size: 7.5pt; font-weight: 400; border-top: 1px dashed #000; margin: 2.5mm 0; padding-top: 1mm; }
 </style>
 </head>
 <body>
   <div class="box">
     <div class="hdr">
       <div><div class="title">Paket In</div><div class="sub">Pondok Pesantren Nurul Jadid</div></div>
-      <div class="badge">PENERIMA / PAKET</div>
+      <div class="badge">PENERIMA</div>
     </div>
     <div class="name">${escapeHtml(recipientName)}</div>
-    <div class="line"><strong>Asrama:</strong> ${escapeHtml(asrama)} | <strong>Wilayah:</strong> ${escapeHtml(wilayah)}</div>
-    <div class="line"><strong>Masuk:</strong> ${escapeHtml(dateStr)}${pkg.arrivalTime ? ' • ' + escapeHtml(pkg.arrivalTime) : ''}</div>
-    <div class="line"><strong>Kurir / Resi:</strong> ${escapeHtml(pkg.courier)} (${escapeHtml(resi)})</div>
-    <div class="line"><strong>ID Pos / Rak:</strong> ${escapeHtml(pkg.id)} • ${escapeHtml(pkg.rackLocation || 'Pos Paket')}</div>
+    <div class="line">Asrama: ${escapeHtml(asrama)} | Wilayah: ${escapeHtml(wilayah)}</div>
+    <div class="line">Masuk: ${escapeHtml(dateStr)}${pkg.arrivalTime ? ' • ' + escapeHtml(pkg.arrivalTime) : ''}</div>
+    <div class="line">Kurir / Resi: ${escapeHtml(pkg.courier)} (${escapeHtml(resi)})</div>
+    <div class="line">ID Pos: ${escapeHtml(pkg.id)}</div>
   </div>
   <div class="cut">--- GUNTING DI SINI (ARSIP LOKET) ---</div>
   <div class="box">
@@ -86,8 +86,8 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
       <div class="badge">ARSIP POS</div>
     </div>
     <div class="name">${escapeHtml(recipientName)}</div>
-    <div class="line"><strong>Wilayah:</strong> ${escapeHtml(wilayah)} (${escapeHtml(asrama)})</div>
-    <div class="line"><strong>ID / Resi:</strong> ${escapeHtml(pkg.id)} / ${escapeHtml(resi)}</div>
+    <div class="line">Wilayah: ${escapeHtml(wilayah)} (${escapeHtml(asrama)})</div>
+    <div class="line">ID / Resi: ${escapeHtml(pkg.id)} / ${escapeHtml(resi)}</div>
     <div class="line" style="margin-top:4mm;">TTD Santri: ________________   Paraf: _________</div>
   </div>
 </body>
@@ -161,31 +161,31 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
           })}
         </View>
 
-        {/* Native Preview */}
-        <View style={[styles.previewCard, { borderColor: colors.border, backgroundColor: colors.surfaceSecondary }]}>
-          <View style={[styles.labelBox, { borderColor: colors.text, backgroundColor: colors.surface }]}>
-            <View style={[styles.labelHdr, { borderBottomColor: colors.border }]}>
+        {/* Native Preview (Clean Black & White) */}
+        <View style={[styles.previewCard, { borderColor: '#000000', backgroundColor: '#ffffff' }]}>
+          <View style={[styles.labelBox, { borderColor: '#000000', backgroundColor: '#ffffff' }]}>
+            <View style={[styles.labelHdr, { borderBottomColor: '#000000' }]}>
               <View>
-                <Text style={[styles.brand, { color: colors.text }]}>Paket In</Text>
-                <Text style={[styles.brandSub, { color: colors.textMuted }]}>Paiton Probolinggo</Text>
+                <Text style={[styles.brand, { color: '#000000' }]}>Paket In</Text>
+                <Text style={[styles.brandSub, { color: '#000000' }]}>Paiton Probolinggo</Text>
               </View>
-              <View style={[styles.copyPill, { borderColor: colors.text }]}>
-                <Text style={[styles.copyPillText, { color: colors.text }]}>PENERIMA</Text>
+              <View style={[styles.copyPill, { borderColor: '#000000' }]}>
+                <Text style={[styles.copyPillText, { color: '#000000' }]}>PENERIMA</Text>
               </View>
             </View>
             <View style={styles.previewBody}>
               <View style={styles.previewInfo}>
-                <Text style={[styles.previewName, { color: colors.text }]} numberOfLines={2}>
+                <Text style={[styles.previewName, { color: '#000000' }]} numberOfLines={2}>
                   {recipientName}
                 </Text>
-                <Text style={[styles.previewMeta, { color: colors.textSecondary }]}>
+                <Text style={[styles.previewMeta, { color: '#000000' }]}>
                   {wilayah} • {asrama}
                 </Text>
-                <Text style={[styles.previewMeta, { color: colors.textMuted }]}>
+                <Text style={[styles.previewMeta, { color: '#000000' }]}>
                   {pkg.courier} ({resi})
                 </Text>
-                <Text style={[styles.rackLine, { color: colors.primary }]}>
-                  ID: {pkg.id} • Rak: {pkg.rackLocation || 'Pos Paket'}
+                <Text style={[styles.rackLine, { color: '#000000' }]}>
+                  ID: {pkg.id}
                 </Text>
               </View>
               <View style={styles.qrBox}>
@@ -195,8 +195,8 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
           </View>
 
           <View style={styles.cutRow}>
-            <Scissors size={13} color={colors.textMuted} />
-            <Text style={[styles.cutText, { color: colors.textMuted }]}>Potongan Arsip Loket</Text>
+            <Scissors size={13} color="#000000" />
+            <Text style={[styles.cutText, { color: '#000000' }]}>Potongan Arsip Loket</Text>
           </View>
         </View>
 
@@ -262,18 +262,18 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     borderBottomWidth: 1,
   },
-  brand: { fontSize: 11, fontWeight: '900' },
-  brandSub: { fontSize: 9 },
-  copyPill: { borderWidth: 1, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4 },
-  copyPillText: { fontSize: 8, fontWeight: '800' },
+  brand: { fontSize: 11, fontWeight: '400' },
+  brandSub: { fontSize: 9, fontWeight: '400' },
+  copyPill: { borderWidth: 1, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 3 },
+  copyPillText: { fontSize: 8, fontWeight: '400' },
   previewBody: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   previewInfo: { flex: 1, gap: 2 },
-  previewName: { fontSize: 13, fontWeight: '900' },
-  previewMeta: { fontSize: 11 },
-  rackLine: { fontSize: 11, fontWeight: '700', marginTop: 2 },
-  qrBox: { padding: 4, backgroundColor: '#ffffff', borderRadius: 6 },
+  previewName: { fontSize: 13, fontWeight: '700' },
+  previewMeta: { fontSize: 11, fontWeight: '400' },
+  rackLine: { fontSize: 11, fontWeight: '400', marginTop: 2 },
+  qrBox: { padding: 4, backgroundColor: '#ffffff', borderRadius: 4 },
   cutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  cutText: { fontSize: 11, fontWeight: '600' },
+  cutText: { fontSize: 11, fontWeight: '400' },
   btnRow: { flexDirection: 'row', gap: 10 },
   actionBtn: {
     flex: 1,

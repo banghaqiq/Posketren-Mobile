@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   Pressable,
@@ -26,11 +25,14 @@ import { Operator, Role } from '../types';
 import {
   AppInput,
   ChipGroup,
+  ConfirmModal,
   PrimaryButton,
   SectionLabel,
+  SelectField,
 } from '../components/ui/FormFields';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { pickImageFromLibrary } from '../utils/imageUtils';
+import { formatWilayahName, getRoleLabel } from '../utils/pengasuh';
 import { RADIUS, SPACING } from '../constants/theme';
 
 export const OperatorsScreen: React.FC = () => {
@@ -53,6 +55,8 @@ export const OperatorsScreen: React.FC = () => {
   const [wilayah, setWilayah] = useState('');
   const [photo, setPhoto] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Operator | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchOperators = useCallback(async () => {
     await Promise.resolve();
@@ -168,22 +172,22 @@ export const OperatorsScreen: React.FC = () => {
       showToast('Tidak dapat menghapus akun sendiri', 'warning');
       return;
     }
-    Alert.alert('Hapus Petugas', `Hapus akun @${op.username} (${op.name})?`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await operatorsApi.delete(op.id);
-            showToast('Akun petugas dihapus', 'success');
-            fetchOperators();
-          } catch (err: any) {
-            showToast(err?.response?.data?.message || 'Gagal menghapus petugas', 'error');
-          }
-        },
-      },
-    ]);
+    setDeleteTarget(op);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await operatorsApi.delete(deleteTarget.id);
+      showToast('Akun petugas dihapus', 'success');
+      setOperators((prev) => prev.filter((o) => o.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal menghapus petugas', 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -236,13 +240,19 @@ export const OperatorsScreen: React.FC = () => {
               <View style={styles.cardBody}>
                 <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
                 <Text style={[styles.meta, { color: colors.textMuted }]}>
-                  @{item.username} • {item.role}
+                  @{item.username} • {getRoleLabel(item.role)}
                 </Text>
-                {item.wilayah ? (
-                  <Text style={[styles.meta, { color: colors.primary }]} numberOfLines={1}>
-                    {item.wilayah}
-                  </Text>
-                ) : null}
+                <Text
+                  style={[
+                    styles.meta,
+                    { color: item.role === 'keamanan' && item.wilayah ? colors.primary : colors.textSecondary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.role === 'keamanan' && item.wilayah
+                    ? formatWilayahName(item.wilayah)
+                    : 'Semua Wilayah'}
+                </Text>
                 {isLocked && (
                   <Text style={[styles.lockedText, { color: colors.danger }]}>
                     Akun Terkunci (Lockout)
@@ -319,6 +329,8 @@ export const OperatorsScreen: React.FC = () => {
 
           <SectionLabel label="Peran (Role)" />
           <ChipGroup
+            wrap
+            variant="soft"
             selected={role}
             onSelect={(v) => setRole(v as Role)}
             options={[
@@ -329,28 +341,37 @@ export const OperatorsScreen: React.FC = () => {
           />
 
           {role === 'keamanan' && daftarWilayah.length > 0 && (
-            <>
-              <SectionLabel label="Wilayah Tugas Keamanan" />
-              <ChipGroup
-                selected={wilayah}
-                onSelect={setWilayah}
-                options={daftarWilayah.map((w) => ({
-                  label: w.replace('Wilayah ', ''),
-                  value: w,
-                }))}
-              />
-            </>
+            <SelectField
+              label="Wilayah Tugas Keamanan"
+              placeholder="Pilih wilayah tugas..."
+              selected={wilayah}
+              onSelect={setWilayah}
+              options={daftarWilayah.map((w) => ({
+                label: formatWilayahName(w),
+                value: w,
+              }))}
+            />
           )}
 
-          <Pressable
-            onPress={handlePickPhoto}
-            style={[styles.photoBtn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}
-          >
-            <Camera size={16} color={colors.primary} />
-            <Text style={[styles.photoText, { color: colors.text }]}>
-              {photo ? 'Ganti Foto Profil' : 'Pilih Foto Profil (Opsional)'}
-            </Text>
-          </Pressable>
+          <View style={styles.photoSection}>
+            <SectionLabel label="Foto Profil (Opsional)" />
+            <Pressable
+              onPress={handlePickPhoto}
+              style={[
+                styles.photoBtn,
+                { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+              ]}
+            >
+              {photo ? (
+                <Image source={{ uri: photo }} style={styles.photoPreviewThumb} />
+              ) : (
+                <Camera size={16} color={colors.primary} />
+              )}
+              <Text style={[styles.photoText, { color: colors.text }]}>
+                {photo ? 'Ganti Foto Profil' : 'Pilih Foto Profil'}
+              </Text>
+            </Pressable>
+          </View>
 
           <PrimaryButton
             title={editingOp ? 'Simpan Perubahan' : 'Buat Akun Petugas'}
@@ -359,6 +380,22 @@ export const OperatorsScreen: React.FC = () => {
           />
         </View>
       </BottomSheet>
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Hapus Petugas"
+        message={
+          deleteTarget
+            ? `Hapus akun @${deleteTarget.username} (${deleteTarget.name}) secara permanen?`
+            : ''
+        }
+        confirmLabel="Hapus"
+        cancelLabel="Batal"
+        destructive
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
     </View>
   );
 };
@@ -417,6 +454,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 14, fontWeight: '800' },
   sheetWrap: { gap: 12 },
+  photoSection: { gap: 6, marginBottom: 4 },
   photoBtn: {
     minHeight: 46,
     borderRadius: RADIUS.md,
@@ -424,7 +462,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 10,
+    paddingHorizontal: 12,
   },
+  photoPreviewThumb: { width: 28, height: 28, borderRadius: RADIUS.sm },
   photoText: { fontSize: 12, fontWeight: '700' },
 });

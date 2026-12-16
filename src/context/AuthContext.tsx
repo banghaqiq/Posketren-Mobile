@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   analyticsApi,
   authApi,
@@ -6,7 +6,7 @@ import {
   registerUnauthorizedHandler,
 } from '../services/api';
 import { secureStorage } from '../storage/secureStorage';
-import { Operator } from '../types';
+import { DashboardStats, Operator } from '../types';
 
 export interface PackageCounts {
   active?: number;
@@ -22,6 +22,7 @@ interface AuthContextType {
   loginSuccess: (user: Operator) => void;
   logout: () => Promise<void>;
   refreshCounts: () => Promise<void>;
+  syncCountsFromStats: (stats: DashboardStats) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -31,26 +32,36 @@ const AuthContext = createContext<AuthContextType>({
   loginSuccess: () => {},
   logout: async () => {},
   refreshCounts: async () => {},
+  syncCountsFromStats: () => {},
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<Operator | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [packageCounts, setPackageCounts] = useState<PackageCounts>({});
+  const refreshingRef = useRef(false);
+
+  const syncCountsFromStats = useCallback((stats: DashboardStats) => {
+    setPackageCounts({
+      active: stats?.kpi?.activePackages ?? 0,
+      jastip: stats?.kpi?.jastip ?? 0,
+      confiscated: stats?.kpi?.confiscated ?? 0,
+      expired: stats?.kpi?.expired ?? 0,
+    });
+  }, []);
 
   const refreshCounts = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
     try {
       const stats = await analyticsApi.getStats();
-      setPackageCounts({
-        active: stats?.kpi?.activePackages ?? 0,
-        jastip: stats?.kpi?.jastip ?? 0,
-        confiscated: stats?.kpi?.confiscated ?? 0,
-        expired: stats?.kpi?.expired ?? 0,
-      });
+      syncCountsFromStats(stats);
     } catch {
       // Silent refresh error
+    } finally {
+      refreshingRef.current = false;
     }
-  }, []);
+  }, [syncCountsFromStats]);
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
@@ -130,6 +141,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginSuccess,
         logout,
         refreshCounts,
+        syncCountsFromStats,
       }}
     >
       {children}

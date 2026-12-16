@@ -13,9 +13,12 @@ import {
   KeyboardScreen,
   PrimaryButton,
   SectionLabel,
+  SegmentedControl,
+  SelectField,
 } from '../components/ui/FormFields';
 import { CameraScannerModal } from '../components/modal/CameraScannerModal';
 import { detectCourierFromTracking } from '../utils/barcodeParser';
+import { formatTitleCase, formatWilayahName } from '../utils/pengasuh';
 import { RADIUS } from '../constants/theme';
 
 interface PaketMasukRegulerScreenProps {
@@ -59,13 +62,18 @@ export const PaketMasukRegulerScreen: React.FC<PaketMasukRegulerScreenProps> = (
     const q = studentQuery.trim().toLowerCase();
     if (!q || selectedStudent?.nama_lengkap === studentQuery) return [];
     return students
-      .filter(
-        (s) =>
-          s.nama_lengkap.toLowerCase().includes(q) ||
-          s.niup.toLowerCase().includes(q)
-      )
+      .filter((s) => {
+        const matchesQuery =
+          s.nama_lengkap.toLowerCase().includes(q) || s.niup.toLowerCase().includes(q);
+        if (!matchesQuery) return false;
+        if (wilayah && s.wilayah !== wilayah) return false;
+        const isFemale = s.jenis_kelamin?.toLowerCase().includes('perempuan');
+        if (asrama === 'Putri' && !isFemale) return false;
+        if (asrama === 'Putra' && isFemale) return false;
+        return true;
+      })
       .slice(0, 6);
-  }, [studentQuery, students, selectedStudent]);
+  }, [studentQuery, students, selectedStudent, wilayah, asrama]);
 
   const daerahOptions = useMemo(() => {
     const found = daftarWilayah.find((w) => w.value === wilayah);
@@ -74,7 +82,7 @@ export const PaketMasukRegulerScreen: React.FC<PaketMasukRegulerScreenProps> = (
 
   const handleSelectStudent = (s: Student) => {
     setSelectedStudent(s);
-    setStudentQuery(s.nama_lengkap);
+    setStudentQuery(formatTitleCase(s.nama_lengkap));
     setAsrama(s.jenis_kelamin?.toLowerCase().includes('perempuan') ? 'Putri' : 'Putra');
     setWilayah(s.wilayah || '');
     setDaerah(s.daerah || '');
@@ -216,6 +224,8 @@ export const PaketMasukRegulerScreen: React.FC<PaketMasukRegulerScreenProps> = (
       <View style={styles.block}>
         <SectionLabel label="Kategori Penerima" />
         <ChipGroup
+          wrap
+          variant="soft"
           selected={recipientType}
           onSelect={(v) => setRecipientType(v as RecipientType)}
           options={[
@@ -247,18 +257,57 @@ export const PaketMasukRegulerScreen: React.FC<PaketMasukRegulerScreenProps> = (
       />
 
       {/* Courier */}
-      <View style={styles.block}>
-        <SectionLabel label="Ekspedisi / Kurir" />
-        <ChipGroup
-          selected={courier}
-          onSelect={setCourier}
-          options={DAFTAR_KURIR_REGULER.map((c) => ({ label: c, value: c }))}
-        />
-      </View>
+      <SelectField
+        label="Ekspedisi / Kurir"
+        selected={courier}
+        onSelect={setCourier}
+        options={DAFTAR_KURIR_REGULER.map((c) => ({ label: c, value: c }))}
+      />
 
       {/* Santri Search OR Manual Name */}
       {recipientType === 'santri' ? (
         <View style={styles.block}>
+          <SectionLabel label="Asrama" />
+          <SegmentedControl
+            selected={asrama}
+            onSelect={(v) => {
+              setAsrama(v as 'Putra' | 'Putri');
+              setSelectedStudent(null);
+            }}
+            options={[
+              { label: 'Putra', value: 'Putra' },
+              { label: 'Putri', value: 'Putri' },
+            ]}
+          />
+
+          <SelectField
+            label="Wilayah"
+            placeholder="Semua Wilayah (Opsional)"
+            selected={wilayah}
+            onSelect={(v) => {
+              setWilayah(v);
+              setDaerah('');
+              setSelectedStudent(null);
+            }}
+            options={[
+              { label: 'Semua Wilayah', value: '' },
+              ...daftarWilayah.map((w) => ({
+                label: formatWilayahName(w.label),
+                value: w.value,
+              })),
+            ]}
+          />
+
+          {daerahOptions.length > 0 && (
+            <SelectField
+              label="Daerah / Kamar"
+              placeholder="Pilih daerah / kamar..."
+              selected={daerah}
+              onSelect={setDaerah}
+              options={daerahOptions.map((d) => ({ label: d, value: d }))}
+            />
+          )}
+
           <AppInput
             label="Cari Nama Santri / NIUP"
             required
@@ -279,47 +328,15 @@ export const PaketMasukRegulerScreen: React.FC<PaketMasukRegulerScreenProps> = (
                   onPress={() => handleSelectStudent(s)}
                   style={[styles.suggestRow, { borderBottomColor: colors.border }]}
                 >
-                  <Text style={[styles.suggestName, { color: colors.text }]}>{s.nama_lengkap}</Text>
+                  <Text style={[styles.suggestName, { color: colors.text }]}>
+                    {formatTitleCase(s.nama_lengkap)}
+                  </Text>
                   <Text style={[styles.suggestMeta, { color: colors.textMuted }]}>
-                    NIUP {s.niup} • {s.wilayah} ({s.daerah})
+                    NIUP {s.niup} • {formatWilayahName(s.wilayah)} ({s.daerah})
                   </Text>
                 </Pressable>
               ))}
             </View>
-          )}
-
-          <SectionLabel label="Asrama" />
-          <ChipGroup
-            selected={asrama}
-            onSelect={(v) => setAsrama(v as 'Putra' | 'Putri')}
-            options={[
-              { label: 'Putra', value: 'Putra' },
-              { label: 'Putri', value: 'Putri' },
-            ]}
-          />
-
-          <SectionLabel label="Wilayah" />
-          <ChipGroup
-            selected={wilayah}
-            onSelect={(v) => {
-              setWilayah(v);
-              setDaerah('');
-            }}
-            options={daftarWilayah.map((w) => ({
-              label: w.label,
-              value: w.value,
-            }))}
-          />
-
-          {daerahOptions.length > 0 && (
-            <>
-              <SectionLabel label="Daerah / Kamar" />
-              <ChipGroup
-                selected={daerah}
-                onSelect={setDaerah}
-                options={daerahOptions.map((d) => ({ label: d, value: d }))}
-              />
-            </>
           )}
         </View>
       ) : (
@@ -342,6 +359,8 @@ export const PaketMasukRegulerScreen: React.FC<PaketMasukRegulerScreenProps> = (
       <View style={styles.block}>
         <SectionLabel label="Kondisi Fisik Paket" />
         <ChipGroup
+          wrap
+          variant="soft"
           selected={kondisi}
           onSelect={(v) => setKondisi(v as 'baik' | 'rusak')}
           options={[

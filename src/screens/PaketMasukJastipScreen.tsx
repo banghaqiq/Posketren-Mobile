@@ -13,10 +13,12 @@ import {
   KeyboardScreen,
   PrimaryButton,
   SectionLabel,
+  SelectField,
 } from '../components/ui/FormFields';
 import { PackageCard } from '../components/ui/PackageCard';
 import { CameraScannerModal } from '../components/modal/CameraScannerModal';
 import { pickImageFromCamera, pickImageFromLibrary } from '../utils/imageUtils';
+import { formatTitleCase, formatWilayahName } from '../utils/pengasuh';
 import { RADIUS } from '../constants/theme';
 
 interface PaketMasukJastipScreenProps {
@@ -200,8 +202,8 @@ const formatClock = () =>
         }
       />
 
-      <SectionLabel label="Kurir / Jasa Titip" />
-      <ChipGroup
+      <SelectField
+        label="Kurir / Jasa Titip"
         selected={courier}
         onSelect={setCourier}
         options={DAFTAR_KURIR_JASTIP.map((c) => ({ label: c, value: c }))}
@@ -209,6 +211,8 @@ const formatClock = () =>
 
       <SectionLabel label="Kategori Barang" />
       <ChipGroup
+        wrap
+        variant="soft"
         selected={category}
         onSelect={setCategory}
         options={[
@@ -239,7 +243,9 @@ const formatClock = () =>
               onPress={() => handleSelectStudent(s)}
               style={[styles.suggestRow, { borderBottomColor: colors.border }]}
             >
-              <Text style={[styles.suggestName, { color: colors.text }]}>{s.nama_lengkap}</Text>
+              <Text style={[styles.suggestName, { color: colors.text }]}>
+                {formatTitleCase(s.nama_lengkap)}
+              </Text>
               <Text style={[styles.suggestMeta, { color: colors.textMuted }]}>
                 NIUP {s.niup} • {s.wilayah}
               </Text>
@@ -248,25 +254,28 @@ const formatClock = () =>
         </View>
       )}
 
-      <SectionLabel label="Wilayah" />
-      <ChipGroup
+      <SelectField
+        label="Wilayah"
+        placeholder="Pilih wilayah (opsional)"
         selected={wilayah}
         onSelect={(v) => {
           setWilayah(v);
           setDaerah('');
         }}
-        options={daftarWilayah.map((w) => ({ label: w.label, value: w.value }))}
+        options={[
+          { label: 'Semua Wilayah', value: '' },
+          ...daftarWilayah.map((w) => ({ label: formatWilayahName(w.label), value: w.value })),
+        ]}
       />
 
       {daerahOptions.length > 0 && (
-        <>
-          <SectionLabel label="Daerah" />
-          <ChipGroup
-            selected={daerah}
-            onSelect={setDaerah}
-            options={daerahOptions.map((d) => ({ label: d, value: d }))}
-          />
-        </>
+        <SelectField
+          label="Daerah"
+          placeholder="Pilih daerah..."
+          selected={daerah}
+          onSelect={setDaerah}
+          options={daerahOptions.map((d) => ({ label: d, value: d }))}
+        />
       )}
 
       <AppInput label="Rak Jastip" value={rackLocation} onChangeText={setRackLocation} />

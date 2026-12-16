@@ -15,8 +15,6 @@ export const ROLE_ALLOWED_TABS: Record<string, string[]> = {
     'manifest',
     'students',
     'operators',
-    'sync',
-    'logs',
   ],
   petugaspos: [
     'dashboard',

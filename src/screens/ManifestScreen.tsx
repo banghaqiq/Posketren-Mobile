@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -15,9 +14,10 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { PackageItem } from '../types';
-import { AppInput, ChipGroup } from '../components/ui/FormFields';
+import { AppInput, ChipGroup, ConfirmModal, SelectField } from '../components/ui/FormFields';
 import { PackageCard } from '../components/ui/PackageCard';
 import { PackageDetailModal } from '../components/modal/PackageDetailModal';
+import { formatTitleCase, formatWilayahName } from '../utils/pengasuh';
 import { RADIUS, SPACING } from '../constants/theme';
 
 interface ManifestScreenProps {
@@ -42,6 +42,8 @@ export const ManifestScreen: React.FC<ManifestScreenProps> = ({
   const debouncedSearch = useDebounce(searchQuery, 350);
   const [loading, setLoading] = useState(false);
   const [detailPkg, setDetailPkg] = useState<PackageItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PackageItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     wilayahApi
@@ -81,28 +83,24 @@ export const ManifestScreen: React.FC<ManifestScreenProps> = ({
   }, [fetchPackages]);
 
   const handleDeletePackage = (pkg: PackageItem) => {
-    Alert.alert(
-      'Hapus Paket Permanen',
-      `Hapus paket ${pkg.trackingNumber} (${pkg.recipientName})?`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await packagesApi.delete(pkg.id);
-              showToast(`Paket ${pkg.id} dihapus`, 'success');
-              setDetailPkg(null);
-              fetchPackages();
-              refreshCounts();
-            } catch (err: any) {
-              showToast(err?.response?.data?.message || 'Gagal menghapus paket', 'error');
-            }
-          },
-        },
-      ]
-    );
+    setDeleteTarget(pkg);
+  };
+
+  const confirmDeletePackage = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await packagesApi.delete(deleteTarget.id);
+      showToast(`Paket ${deleteTarget.id} dihapus permanen`, 'success');
+      setPackages((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+      if (detailPkg?.id === deleteTarget.id) setDetailPkg(null);
+      setDeleteTarget(null);
+      refreshCounts();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal menghapus paket', 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -138,13 +136,15 @@ export const ManifestScreen: React.FC<ManifestScreenProps> = ({
             />
 
             {currentUser?.role !== 'keamanan' && wilayahList.length > 0 && (
-              <ChipGroup
+              <SelectField
+                pill
+                placeholder="Semua Wilayah"
                 selected={selectedWilayah}
                 onSelect={setSelectedWilayah}
                 options={[
                   { label: 'Semua Wilayah', value: 'all' },
                   ...wilayahList.map((w) => ({
-                    label: w.replace('Wilayah ', ''),
+                    label: formatWilayahName(w),
                     value: w,
                   })),
                 ]}
@@ -152,6 +152,8 @@ export const ManifestScreen: React.FC<ManifestScreenProps> = ({
             )}
 
             <ChipGroup
+              wrap
+              variant="soft"
               selected={statusFilter}
               onSelect={setStatusFilter}
               options={[
@@ -165,6 +167,8 @@ export const ManifestScreen: React.FC<ManifestScreenProps> = ({
             />
 
             <ChipGroup
+              wrap
+              variant="soft"
               selected={typeFilter}
               onSelect={setTypeFilter}
               options={[
@@ -212,6 +216,22 @@ export const ManifestScreen: React.FC<ManifestScreenProps> = ({
         onClose={() => setDetailPkg(null)}
         onPrint={onOpenLabelPrint}
         onValidate={() => onNavigateTab('validation')}
+      />
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Hapus Paket Permanen"
+        message={
+          deleteTarget
+            ? `Hapus paket ${deleteTarget.trackingNumber} (${formatTitleCase(deleteTarget.recipientName)}) secara permanen?`
+            : ''
+        }
+        confirmLabel="Hapus"
+        cancelLabel="Batal"
+        destructive
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeletePackage}
       />
     </View>
   );

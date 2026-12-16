@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -16,11 +15,14 @@ import { useDebounce } from '../hooks/useDebounce';
 import { Student, WilayahItem } from '../types';
 import {
   AppInput,
-  ChipGroup,
+  ConfirmModal,
   PrimaryButton,
   SectionLabel,
+  SegmentedControl,
+  SelectField,
 } from '../components/ui/FormFields';
 import { BottomSheet } from '../components/ui/BottomSheet';
+import { formatTitleCase, formatWilayahName } from '../utils/pengasuh';
 import { RADIUS, SPACING } from '../constants/theme';
 
 export const StudentsScreen: React.FC = () => {
@@ -43,6 +45,8 @@ export const StudentsScreen: React.FC = () => {
   const [wilayah, setWilayah] = useState('');
   const [daerah, setDaerah] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     wilayahApi.getAll().then(setDaftarWilayah).catch(() => {});
@@ -72,8 +76,12 @@ export const StudentsScreen: React.FC = () => {
   }, [fetchStudents]);
 
   const daerahOptions = useMemo(() => {
-    return daftarWilayah.find((w) => w.value === wilayah)?.daerah || [];
-  }, [daftarWilayah, wilayah]);
+    const base = daftarWilayah.find((w) => w.value === wilayah)?.daerah || [];
+    if (daerah && !base.includes(daerah)) {
+      return [daerah, ...base];
+    }
+    return base;
+  }, [daftarWilayah, wilayah, daerah]);
 
   const openAdd = () => {
     setEditingStudent(null);
@@ -89,7 +97,7 @@ export const StudentsScreen: React.FC = () => {
   const openEdit = (st: Student) => {
     setEditingStudent(st);
     setNiup(st.niup);
-    setNamaLengkap(st.nama_lengkap);
+    setNamaLengkap(formatTitleCase(st.nama_lengkap));
     setJenisKelamin(st.jenis_kelamin || 'Laki-laki');
     setWilayah(st.wilayah || '');
     setDaerah(st.daerah || '');
@@ -102,11 +110,12 @@ export const StudentsScreen: React.FC = () => {
       return;
     }
 
+    const formattedName = formatTitleCase(namaLengkap);
     setSubmitting(true);
     try {
       if (editingStudent) {
         await studentsApi.update(editingStudent.niup, {
-          nama_lengkap: namaLengkap.trim(),
+          nama_lengkap: formattedName,
           jenis_kelamin: jenisKelamin,
           wilayah: wilayah.trim() || 'Pusat',
           daerah: daerah.trim() || 'Pusat',
@@ -115,7 +124,7 @@ export const StudentsScreen: React.FC = () => {
       } else {
         await studentsApi.create({
           niup: niup.trim(),
-          nama_lengkap: namaLengkap.trim(),
+          nama_lengkap: formattedName,
           jenis_kelamin: jenisKelamin,
           wilayah: wilayah.trim() || 'Pusat',
           daerah: daerah.trim() || 'Pusat',
@@ -132,22 +141,22 @@ export const StudentsScreen: React.FC = () => {
   };
 
   const handleDelete = (st: Student) => {
-    Alert.alert('Hapus Santri', `Hapus data ${st.nama_lengkap} (NIUP ${st.niup})?`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await studentsApi.delete(st.niup);
-            showToast('Santri dihapus', 'success');
-            fetchStudents();
-          } catch (err: any) {
-            showToast(err?.response?.data?.message || 'Gagal menghapus santri', 'error');
-          }
-        },
-      },
-    ]);
+    setDeleteTarget(st);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await studentsApi.delete(deleteTarget.niup);
+      showToast('Santri dihapus', 'success');
+      setStudents((prev) => prev.filter((s) => s.niup !== deleteTarget.niup));
+      setDeleteTarget(null);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal menghapus santri', 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -183,12 +192,17 @@ export const StudentsScreen: React.FC = () => {
             />
 
             {daftarWilayah.length > 0 && (
-              <ChipGroup
+              <SelectField
+                pill
+                placeholder="Semua Wilayah"
                 selected={wilayahFilter}
                 onSelect={setWilayahFilter}
                 options={[
                   { label: 'Semua Wilayah', value: 'all' },
-                  ...daftarWilayah.map((w) => ({ label: w.label, value: w.value })),
+                  ...daftarWilayah.map((w) => ({
+                    label: formatWilayahName(w.label),
+                    value: w.value,
+                  })),
                 ]}
               />
             )}
@@ -197,12 +211,14 @@ export const StudentsScreen: React.FC = () => {
         renderItem={({ item }) => (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.cardBody}>
-              <Text style={[styles.name, { color: colors.text }]}>{item.nama_lengkap}</Text>
+              <Text style={[styles.name, { color: colors.text }]}>
+                {formatTitleCase(item.nama_lengkap)}
+              </Text>
               <Text style={[styles.meta, { color: colors.textMuted }]}>
                 NIUP: {item.niup} • {item.jenis_kelamin}
               </Text>
               <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                {item.wilayah} • {item.daerah}
+                {formatWilayahName(item.wilayah)} • {item.daerah || '-'}
               </Text>
             </View>
             <View style={styles.cardActions}>
@@ -255,7 +271,7 @@ export const StudentsScreen: React.FC = () => {
           />
 
           <SectionLabel label="Jenis Kelamin" />
-          <ChipGroup
+          <SegmentedControl
             selected={jenisKelamin}
             onSelect={setJenisKelamin}
             options={[
@@ -264,28 +280,28 @@ export const StudentsScreen: React.FC = () => {
             ]}
           />
 
-          <SectionLabel label="Wilayah" />
-          <ChipGroup
+          <SelectField
+            label="Wilayah"
+            placeholder="Pilih wilayah..."
             selected={wilayah}
             onSelect={(v) => {
               setWilayah(v);
-              setDaerah('');
+              const nextDaerah = daftarWilayah.find((w) => w.value === v)?.daerah?.[0] || '';
+              setDaerah(nextDaerah);
             }}
-            options={daftarWilayah.map((w) => ({ label: w.label, value: w.value }))}
+            options={daftarWilayah.map((w) => ({
+              label: formatWilayahName(w.label),
+              value: w.value,
+            }))}
           />
 
-          {daerahOptions.length > 0 ? (
-            <>
-              <SectionLabel label="Daerah" />
-              <ChipGroup
-                selected={daerah}
-                onSelect={setDaerah}
-                options={daerahOptions.map((d) => ({ label: d, value: d }))}
-              />
-            </>
-          ) : (
-            <AppInput label="Daerah" value={daerah} onChangeText={setDaerah} />
-          )}
+          <SelectField
+            label="Daerah"
+            placeholder="Pilih daerah..."
+            selected={daerah}
+            onSelect={setDaerah}
+            options={daerahOptions.map((d) => ({ label: d, value: d }))}
+          />
 
           <PrimaryButton
             title={editingStudent ? 'Simpan Perubahan' : 'Simpan Santri'}
@@ -294,6 +310,22 @@ export const StudentsScreen: React.FC = () => {
           />
         </View>
       </BottomSheet>
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Hapus Santri"
+        message={
+          deleteTarget
+            ? `Hapus data ${formatTitleCase(deleteTarget.nama_lengkap)} (NIUP ${deleteTarget.niup}) secara permanen?`
+            : ''
+        }
+        confirmLabel="Hapus"
+        cancelLabel="Batal"
+        destructive
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
     </View>
   );
 };

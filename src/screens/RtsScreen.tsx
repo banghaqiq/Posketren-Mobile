@@ -18,9 +18,9 @@ import { DAFTAR_KURIR_REGULER } from '../constants/config';
 import { PackageItem } from '../types';
 import {
   AppInput,
-  ChipGroup,
   PrimaryButton,
   SectionLabel,
+  SelectField,
 } from '../components/ui/FormFields';
 import { PackageCard } from '../components/ui/PackageCard';
 import { BottomSheet } from '../components/ui/BottomSheet';
@@ -132,9 +132,9 @@ export const RtsScreen: React.FC = () => {
         ListHeaderComponent={
           <View style={styles.headerWrap}>
             <View style={styles.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.title, { color: colors.text }]}>Protokol RTS (Return)</Text>
-                <Text style={[styles.sub, { color: colors.textMuted }]}>
+              <View style={styles.titleBlock}>
+                <Text style={[styles.title, { color: colors.text }]}>Protokol RTS</Text>
+                <Text style={[styles.sub, { color: colors.textSecondary }]}>
                   Pengembalian paket kadaluarsa & anonim ke kurir ekspedisi
                 </Text>
               </View>
@@ -164,9 +164,9 @@ export const RtsScreen: React.FC = () => {
         )}
         ListEmptyComponent={
           <View style={[styles.emptyBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <RotateCcw size={32} color={colors.textMuted} />
+            <RotateCcw size={28} color={colors.textSecondary} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>Tidak Ada Antrean RTS</Text>
-            <Text style={[styles.emptySub, { color: colors.textMuted }]}>
+            <Text style={[styles.emptySub, { color: colors.textSecondary }]}>
               Belum ada paket kadaluarsa atau anonim yang perlu dikembalikan.
             </Text>
           </View>
@@ -181,8 +181,8 @@ export const RtsScreen: React.FC = () => {
       >
         {selectedPkg && (
           <View style={styles.sheetWrap}>
-            <SectionLabel label="Ekspedisi Retur" />
-            <ChipGroup
+            <SelectField
+              label="Ekspedisi Retur"
               selected={returnCourier}
               onSelect={setReturnCourier}
               options={DAFTAR_KURIR_REGULER.map((c) => ({ label: c, value: c }))}
@@ -242,13 +242,15 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   listContent: { padding: SPACING.lg, paddingBottom: 32 },
   headerWrap: { gap: 10, marginBottom: 14 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  titleBlock: { flex: 1, gap: 3 },
   title: { fontSize: 16, fontWeight: '900' },
-  sub: { fontSize: 11, marginTop: 2 },
-  countBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.full },
+  sub: { fontSize: 12, lineHeight: 17 },
+  countBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.full, flexShrink: 0 },
   countText: { fontSize: 11, fontWeight: '800' },
   emptyBox: {
-    padding: 28,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     alignItems: 'center',

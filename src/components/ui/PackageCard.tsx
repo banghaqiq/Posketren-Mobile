@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 import { PackageItem, PackageStatus } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusLabel, isKeluargaPengasuh } from '../../utils/pengasuh';
+import { getStatusLabel, isKeluargaPengasuh, formatTitleCase, formatWilayahName } from '../../utils/pengasuh';
 import { RADIUS, SPACING } from '../../constants/theme';
 
 interface PackageCardProps {
@@ -66,6 +66,13 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   };
 
   const badge = getBadgeStyle(pkg.status);
+  const displayName = formatTitleCase(pkg.recipientName) || 'Penerima';
+  const wilayahText = formatWilayahName(pkg.wilayah);
+  const daerahText = (pkg.daerah || '').trim();
+  const locationText =
+    daerahText && daerahText.toLowerCase() !== wilayahText.toLowerCase()
+      ? `${wilayahText} • ${daerahText}`
+      : wilayahText;
 
   return (
     <Pressable
@@ -112,16 +119,20 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         <View style={styles.rowIcon}>
           <User size={15} color={colors.primary} />
           <Text style={[styles.recipientName, { color: colors.text }]} numberOfLines={1}>
-            {pkg.recipientName}
+            {displayName}
           </Text>
         </View>
-        <Text style={[styles.resiText, { color: colors.textMuted }]} numberOfLines={1}>
+        <Text
+          style={[styles.resiText, { color: colors.textMuted }]}
+          numberOfLines={1}
+          ellipsizeMode="middle"
+        >
           Resi: {pkg.trackingNumber} • ID: {pkg.id}
         </Text>
         <View style={styles.rowIcon}>
           <MapPin size={13} color={colors.textMuted} />
           <Text style={[styles.metaText, { color: colors.textSecondary }]} numberOfLines={1}>
-            {pkg.wilayah || '-'} {pkg.daerah ? `• ${pkg.daerah}` : ''}
+            {locationText}
           </Text>
         </View>
       </View>
@@ -129,9 +140,6 @@ export const PackageCard: React.FC<PackageCardProps> = ({
       {/* Footer Actions */}
       {(onAction || onPrint) && (
         <View style={[styles.footerRow, { borderTopColor: colors.border }]}>
-          <Text style={[styles.rackText, { color: colors.textMuted }]}>
-            Rak: {pkg.rackLocation || 'Pos Paket'}
-          </Text>
           <View style={styles.actionRow}>
             {onPrint && (
               <Pressable
@@ -237,13 +245,9 @@ const styles = StyleSheet.create({
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingTop: 10,
     borderTopWidth: 1,
-  },
-  rackText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
   actionRow: {
     flexDirection: 'row',

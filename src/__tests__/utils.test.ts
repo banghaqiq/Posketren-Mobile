@@ -73,7 +73,7 @@ describe('RBAC Tab Allowlist Integrity', () => {
     expect(ROLE_ALLOWED_TABS.keamanan).toContain('confiscated');
     expect(ROLE_ALLOWED_TABS.keamanan).toContain('rts');
     expect(ROLE_ALLOWED_TABS.keamanan).not.toContain('input_reguler');
-    expect(ROLE_ALLOWED_TABS.admin).toContain('logs');
-    expect(ROLE_ALLOWED_TABS.admin).toContain('sync');
+    expect(ROLE_ALLOWED_TABS.admin).not.toContain('logs');
+    expect(ROLE_ALLOWED_TABS.admin).not.toContain('sync');
   });
 });

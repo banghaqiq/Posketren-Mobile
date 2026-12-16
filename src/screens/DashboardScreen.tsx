@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -35,25 +35,29 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onNavigateTab,
   onOpenLabelPrint,
 }) => {
-  const { currentUser, refreshCounts } = useAuth();
+  const { currentUser, syncCountsFromStats } = useAuth();
   const { colors } = useTheme();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedPkg, setSelectedPkg] = useState<PackageItem | null>(null);
+  const loadingRef = useRef(false);
 
   const loadData = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     await Promise.resolve();
     setLoading(true);
     try {
       const data = await analyticsApi.getStats();
       setStats(data);
-      refreshCounts();
+      syncCountsFromStats(data);
     } catch {
       // handled silently with empty/cached state
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
-  }, [refreshCounts]);
+  }, [syncCountsFromStats]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -215,9 +219,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Recent Packages */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Paket Terbaru</Text>
-        <Pressable onPress={() => onNavigateTab('manifest')} hitSlop={8}>
-          <Text style={[styles.seeAll, { color: colors.primary }]}>Lihat Manifest</Text>
-        </Pressable>
       </View>
 
       {recentPackages.length === 0 ? (
@@ -297,9 +298,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     borderRadius: RADIUS.md,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.65)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -345,7 +346,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sectionTitle: { fontSize: 15, fontWeight: '800' },
-  seeAll: { fontSize: 12, fontWeight: '700' },
   emptyBox: {
     padding: 24,
     borderRadius: RADIUS.lg,

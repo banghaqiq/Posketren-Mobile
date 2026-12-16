@@ -2,8 +2,6 @@ import axios, { create as createAxios } from 'axios';
 import { DEFAULT_PROD_BACKEND, REQUEST_TIMEOUT_MS } from '../constants/config';
 import { secureStorage } from '../storage/secureStorage';
 import {
-  ActivityLogItem,
-  ApiConfigData,
   DashboardStats,
   ManifestItem,
   Operator,
@@ -32,7 +30,12 @@ export function normalizeBackendUrl(rawUrl: string): string {
 
 export async function initBackendOrigin(): Promise<string> {
   const saved = await secureStorage.getBackendUrl();
-  cachedBackendOrigin = saved ? normalizeBackendUrl(saved) : DEFAULT_PROD_BACKEND;
+  const normalized = saved ? normalizeBackendUrl(saved) : '';
+  if (normalized && (normalized.startsWith('https://') || (typeof __DEV__ !== 'undefined' && __DEV__))) {
+    cachedBackendOrigin = normalized;
+  } else {
+    cachedBackendOrigin = DEFAULT_PROD_BACKEND;
+  }
   return cachedBackendOrigin;
 }
 
@@ -327,48 +330,6 @@ export const manifestsApi = {
     status?: string;
   }) => {
     const res = await api.post<ManifestItem>('/manifests', data);
-    return res.data;
-  },
-};
-
-export const logsApi = {
-  getAll: async (page: number = 1, limit: number = 20, type?: string) => {
-    const res = await api.get<{
-      data: ActivityLogItem[];
-      meta: { total: number; page: number; limit: number; totalPages: number };
-    }>('/logs', {
-      params: { page, limit, type },
-    });
-    return res.data;
-  },
-
-  cleanup: async (days?: number, all?: boolean) => {
-    const res = await api.delete<{ success: boolean; deleted: number; message?: string }>(
-      '/logs/cleanup',
-      { params: { days, all: all ? 'true' : undefined } }
-    );
-    return res.data;
-  },
-};
-
-export const configApi = {
-  get: async () => {
-    const res = await api.get<ApiConfigData>('/config');
-    return res.data;
-  },
-
-  update: async (data: Partial<ApiConfigData>) => {
-    const res = await api.put<ApiConfigData>('/config', data);
-    return res.data;
-  },
-
-  triggerCron: async () => {
-    const res = await api.get<{
-      status: string;
-      message: string;
-      syncedAt: string;
-      recordsUpdated: number;
-    }>('/cron');
     return res.data;
   },
 };

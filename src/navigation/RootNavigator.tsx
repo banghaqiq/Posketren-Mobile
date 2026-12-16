@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -17,12 +19,10 @@ import {
   CheckCircle2,
   ChevronRight,
   FileSpreadsheet,
-  History,
   LayoutDashboard,
   LogOut,
   Menu,
   PackagePlus,
-  RefreshCw,
   RotateCcw,
   ShieldAlert,
   UserCheck,
@@ -31,12 +31,14 @@ import {
   X,
 } from 'lucide-react-native';
 
-import { useAuth } from '../context/AuthContext';
+import { useAuth, PackageCounts } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ROLE_ALLOWED_TABS } from '../constants/config';
 import { PackageItem, Role } from '../types';
+import { getRoleLabel } from '../utils/pengasuh';
 
 import { HeaderBar } from '../components/HeaderBar';
+import { ConfirmModal } from '../components/ui/FormFields';
 import { LabelPrintModal } from '../components/modal/LabelPrintModal';
 
 import { LoginScreen } from '../screens/LoginScreen';
@@ -49,25 +51,21 @@ import { ConfiscatedScreen } from '../screens/ConfiscatedScreen';
 import { RtsScreen } from '../screens/RtsScreen';
 import { StudentsScreen } from '../screens/StudentsScreen';
 import { OperatorsScreen } from '../screens/OperatorsScreen';
-import { ApiConfigScreen } from '../screens/ApiConfigScreen';
-import { ActivityLogsScreen } from '../screens/ActivityLogsScreen';
 import { RADIUS, SPACING } from '../constants/theme';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 const SCREEN_TITLES: Record<string, string> = {
-  dashboard: 'Dashboard KPI',
-  input_reguler: 'Paket Reguler Masuk',
-  input_jastip: 'Layanan Jastip (24 Jam)',
-  validation: 'Validasi & Penyerahan',
-  manifest: 'Manifest Ekspedisi',
-  confiscated: 'Log Penyitaan Keamanan',
-  rts: 'Protokol RTS (Return)',
-  students: 'Basis Data Santri',
+  dashboard: 'Beranda KPI',
+  input_reguler: 'Paket Reguler',
+  input_jastip: 'Jastip 24 Jam',
+  validation: 'Validasi Paket',
+  manifest: 'Manifest Paket',
+  confiscated: 'Log Penyitaan',
+  rts: 'Protokol RTS',
+  students: 'Data Santri',
   operators: 'Manajemen Petugas',
-  sync: 'Sinkronisasi API SIM',
-  logs: 'Catatan Audit Aktivitas',
 };
 
 const AccessDeniedScreen: React.FC<{ moduleName: string }> = ({ moduleName }) => {
@@ -90,25 +88,272 @@ interface DrawerMenuItem {
   label: string;
   icon: any;
   roles: Role[];
+  group: 'operasional' | 'master';
 }
 
 const DRAWER_ITEMS: DrawerMenuItem[] = [
-  { id: 'input_jastip', label: 'Layanan Jastip 24 Jam', icon: UtensilsCrossed, roles: ['admin', 'petugaspos'] },
-  { id: 'confiscated', label: 'Log Penyitaan Keamanan', icon: ShieldAlert, roles: ['admin', 'keamanan'] },
-  { id: 'rts', label: 'Protokol RTS (Return)', icon: RotateCcw, roles: ['admin', 'keamanan'] },
-  { id: 'students', label: 'Basis Data Santri', icon: Users, roles: ['admin'] },
-  { id: 'operators', label: 'Manajemen Petugas', icon: UserCheck, roles: ['admin'] },
-  { id: 'sync', label: 'Sinkronisasi Server Pusat (SIM)', icon: RefreshCw, roles: ['admin'] },
-  { id: 'logs', label: 'Catatan Audit Aktivitas', icon: History, roles: ['admin'] },
+  { id: 'input_jastip', label: 'Layanan Jastip 24 Jam', icon: UtensilsCrossed, roles: ['admin', 'petugaspos'], group: 'operasional' },
+  { id: 'confiscated', label: 'Log Penyitaan Keamanan', icon: ShieldAlert, roles: ['admin', 'keamanan'], group: 'operasional' },
+  { id: 'rts', label: 'Protokol RTS (Return)', icon: RotateCcw, roles: ['admin', 'keamanan'], group: 'operasional' },
+  { id: 'students', label: 'Basis Data Santri', icon: Users, roles: ['admin'], group: 'master' },
+  { id: 'operators', label: 'Manajemen Petugas', icon: UserCheck, roles: ['admin'], group: 'master' },
 ];
+
+interface MainTabsProps {
+  role: Role;
+  packageCounts: PackageCounts;
+  onOpenDrawer: () => void;
+  onOpenLabelPrint: (pkg: PackageItem) => void;
+}
+
+const MainTabs: React.FC<MainTabsProps> = React.memo(({
+  role,
+  packageCounts,
+  onOpenDrawer,
+  onOpenLabelPrint,
+}) => {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const allowedTabs = ROLE_ALLOWED_TABS[role] || ['dashboard'];
+  const isAllowed = (id: string) => allowedTabs.includes(id);
+
+  const renderTabButton = (props: any) => {
+    const { onPress, onLongPress, accessibilityState, children, style } = props;
+    const focused = accessibilityState?.selected;
+    return (
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        android_ripple={{ color: colors.primarySoft, borderless: false }}
+        style={({ pressed }) => [
+          style,
+          styles.tabBtnBound,
+          focused && { backgroundColor: colors.primarySoft },
+          pressed && { opacity: 0.78 },
+        ]}
+      >
+        {children}
+      </Pressable>
+    );
+  };
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        animation: 'shift',
+        header: () => (
+          <HeaderBar
+            title={SCREEN_TITLES[route.name] || 'Paket In'}
+            onOpenDrawer={onOpenDrawer}
+          />
+        ),
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: 62 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 6),
+          paddingTop: 4,
+          paddingHorizontal: 6,
+          overflow: 'hidden',
+        },
+        tabBarItemStyle: {
+          borderRadius: RADIUS.md,
+          marginHorizontal: 2,
+          overflow: 'hidden',
+        },
+        tabBarButton: renderTabButton,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
+      })}
+    >
+      <Tab.Screen
+        name="dashboard"
+        options={{
+          title: 'Beranda',
+          tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} />,
+        }}
+      >
+        {({ navigation }) => (
+          <DashboardScreen
+            onNavigateTab={(tabId) => {
+              if (isAllowed(tabId)) navigation.navigate(tabId);
+            }}
+            onOpenLabelPrint={onOpenLabelPrint}
+          />
+        )}
+      </Tab.Screen>
+
+      {role === 'keamanan' ? (
+        <Tab.Screen
+          name="confiscated"
+          options={{
+            title: 'Sita',
+            tabBarBadge: packageCounts.confiscated ? packageCounts.confiscated : undefined,
+            tabBarIcon: ({ color, size }) => <ShieldAlert size={size} color={color} />,
+          }}
+        >
+          {() => <ConfiscatedScreen />}
+        </Tab.Screen>
+      ) : (
+        <Tab.Screen
+          name="input_reguler"
+          options={{
+            title: 'Terima',
+            tabBarIcon: ({ color, size }) => <PackagePlus size={size} color={color} />,
+          }}
+        >
+          {() => <PaketMasukRegulerScreen onOpenLabelPrint={onOpenLabelPrint} />}
+        </Tab.Screen>
+      )}
+
+      <Tab.Screen
+        name="validation"
+        options={{
+          title: 'Validasi',
+          tabBarBadge: packageCounts.active ? packageCounts.active : undefined,
+          tabBarIcon: ({ color, size }) => <CheckCircle2 size={size} color={color} />,
+        }}
+      >
+        {() => <ValidationScreen onOpenLabelPrint={onOpenLabelPrint} />}
+      </Tab.Screen>
+
+      <Tab.Screen
+        name="manifest"
+        options={{
+          title: 'Manifest',
+          tabBarIcon: ({ color, size }) => <FileSpreadsheet size={size} color={color} />,
+        }}
+      >
+        {({ navigation }) => (
+          <ManifestScreen
+            onOpenLabelPrint={onOpenLabelPrint}
+            onNavigateTab={(tabId) => {
+              if (isAllowed(tabId)) navigation.navigate(tabId);
+            }}
+          />
+        )}
+      </Tab.Screen>
+
+      <Tab.Screen
+        name="__menu__"
+        options={{
+          title: 'Menu',
+          tabBarIcon: ({ color, size }) => <Menu size={size} color={color} />,
+        }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            onOpenDrawer();
+          },
+        }}
+      >
+        {() => null}
+      </Tab.Screen>
+
+      {/* Drawer-accessible screens kept inside Tab.Navigator so Bottom Bar remains visible */}
+      <Tab.Screen name="input_jastip" options={{ tabBarItemStyle: { display: 'none' } }}>
+        {() =>
+          isAllowed('input_jastip') ? (
+            <PaketMasukJastipScreen onOpenLabelPrint={onOpenLabelPrint} />
+          ) : (
+            <AccessDeniedScreen moduleName="Layanan Jastip" />
+          )
+        }
+      </Tab.Screen>
+
+      {role !== 'keamanan' && (
+        <Tab.Screen name="confiscated" options={{ tabBarItemStyle: { display: 'none' } }}>
+          {() =>
+            isAllowed('confiscated') ? (
+              <ConfiscatedScreen />
+            ) : (
+              <AccessDeniedScreen moduleName="Log Penyitaan" />
+            )
+          }
+        </Tab.Screen>
+      )}
+
+      <Tab.Screen name="rts" options={{ tabBarItemStyle: { display: 'none' } }}>
+        {() =>
+          isAllowed('rts') ? (
+            <RtsScreen />
+          ) : (
+            <AccessDeniedScreen moduleName="Protokol RTS" />
+          )
+        }
+      </Tab.Screen>
+
+      <Tab.Screen name="students" options={{ tabBarItemStyle: { display: 'none' } }}>
+        {() =>
+          isAllowed('students') ? (
+            <StudentsScreen />
+          ) : (
+            <AccessDeniedScreen moduleName="Basis Data Santri" />
+          )
+        }
+      </Tab.Screen>
+
+      <Tab.Screen name="operators" options={{ tabBarItemStyle: { display: 'none' } }}>
+        {() =>
+          isAllowed('operators') ? (
+            <OperatorsScreen />
+          ) : (
+            <AccessDeniedScreen moduleName="Manajemen Petugas" />
+          )
+        }
+      </Tab.Screen>
+    </Tab.Navigator>
+  );
+});
+
+MainTabs.displayName = 'MainTabs';
 
 export const RootNavigator: React.FC = () => {
   const { currentUser, loadingInitial, packageCounts, logout } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
   const [printablePkg, setPrintablePkg] = useState<PackageItem | null>(null);
+
+  const [drawerSlide] = useState(() => new Animated.Value(360));
+  const [backdropFade] = useState(() => new Animated.Value(0));
+  const navRef = useRef<any>(null);
+
+  const openDrawer = useCallback(() => {
+    setDrawerMounted(true);
+    Animated.parallel([
+      Animated.timing(backdropFade, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+      Animated.timing(drawerSlide, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [backdropFade, drawerSlide]);
+
+  const closeDrawer = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(backdropFade, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(drawerSlide, {
+        toValue: 360,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => setDrawerMounted(false));
+  }, [backdropFade, drawerSlide]);
 
   if (loadingInitial) {
     return (
@@ -125,134 +370,51 @@ export const RootNavigator: React.FC = () => {
   const allowedTabs = ROLE_ALLOWED_TABS[role] || ['dashboard'];
   const isAllowed = (id: string) => allowedTabs.includes(id);
 
-  const MainTabs = ({ navigation }: any) => {
-    const navigateTo = (tabId: string) => {
-      if (!isAllowed(tabId)) return;
-      if (['dashboard', 'input_reguler', 'validation', 'manifest', 'confiscated'].includes(tabId)) {
-        if (tabId === 'confiscated' && role !== 'keamanan') {
-          navigation.navigate('confiscated');
-          return;
-        }
-        navigation.navigate('MainTabs', { screen: tabId });
-      } else {
-        navigation.navigate(tabId);
-      }
-    };
-
-    return (
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          header: () => (
-            <HeaderBar
-              title={SCREEN_TITLES[route.name] || 'Paket In'}
-              onOpenDrawer={() => setDrawerOpen(true)}
-            />
-          ),
-          tabBarStyle: {
-            backgroundColor: colors.surface,
-            borderTopColor: colors.border,
-            height: 60 + insets.bottom,
-            paddingBottom: Math.max(insets.bottom, 6),
-            paddingTop: 6,
-          },
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
-        })}
-      >
-        <Tab.Screen
-          name="dashboard"
-          options={{
-            title: 'Beranda',
-            tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} />,
-          }}
-        >
-          {() => (
-            <DashboardScreen
-              onNavigateTab={navigateTo}
-              onOpenLabelPrint={setPrintablePkg}
-            />
-          )}
-        </Tab.Screen>
-
-        {role === 'keamanan' ? (
-          <Tab.Screen
-            name="confiscated"
-            options={{
-              title: 'Sita',
-              tabBarBadge: packageCounts.confiscated ? packageCounts.confiscated : undefined,
-              tabBarIcon: ({ color, size }) => <ShieldAlert size={size} color={color} />,
-            }}
-          >
-            {() => <ConfiscatedScreen />}
-          </Tab.Screen>
-        ) : (
-          <Tab.Screen
-            name="input_reguler"
-            options={{
-              title: 'Terima',
-              tabBarIcon: ({ color, size }) => <PackagePlus size={size} color={color} />,
-            }}
-          >
-            {() => <PaketMasukRegulerScreen onOpenLabelPrint={setPrintablePkg} />}
-          </Tab.Screen>
-        )}
-
-        <Tab.Screen
-          name="validation"
-          options={{
-            title: 'Validasi',
-            tabBarBadge: packageCounts.active ? packageCounts.active : undefined,
-            tabBarIcon: ({ color, size }) => <CheckCircle2 size={size} color={color} />,
-          }}
-        >
-          {() => <ValidationScreen onOpenLabelPrint={setPrintablePkg} />}
-        </Tab.Screen>
-
-        <Tab.Screen
-          name="manifest"
-          options={{
-            title: 'Manifest',
-            tabBarIcon: ({ color, size }) => <FileSpreadsheet size={size} color={color} />,
-          }}
-        >
-          {() => (
-            <ManifestScreen
-              onOpenLabelPrint={setPrintablePkg}
-              onNavigateTab={navigateTo}
-            />
-          )}
-        </Tab.Screen>
-
-        <Tab.Screen
-          name="__menu__"
-          options={{
-            title: 'Menu',
-            tabBarIcon: ({ color, size }) => <Menu size={size} color={color} />,
-          }}
-          listeners={{
-            tabPress: (e) => {
-              e.preventDefault();
-              setDrawerOpen(true);
-            },
-          }}
-        >
-          {() => null}
-        </Tab.Screen>
-      </Tab.Navigator>
-    );
+  const navigateFromDrawer = (screenId: string) => {
+    closeDrawer();
+    if (!isAllowed(screenId) || !navRef.current) return;
+    navRef.current.navigate('MainTabs', { screen: screenId });
   };
 
-  const navRef = React.createRef<any>();
+  const operationalItems = DRAWER_ITEMS.filter(
+    (item) => item.group === 'operasional' && item.roles.includes(role)
+  );
+  const masterItems = DRAWER_ITEMS.filter(
+    (item) => item.group === 'master' && item.roles.includes(role)
+  );
 
-  const navigateFromDrawer = (screenId: string) => {
-    setDrawerOpen(false);
-    if (!isAllowed(screenId) || !navRef.current) return;
-    if (screenId === 'confiscated' && role === 'keamanan') {
-      navRef.current.navigate('MainTabs', { screen: 'confiscated' });
-    } else {
-      navRef.current.navigate(screenId);
-    }
+  const renderDrawerGroup = (title: string, items: DrawerMenuItem[]) => {
+    if (items.length === 0) return null;
+    return (
+      <View style={styles.drawerGroup}>
+        <Text style={[styles.drawerGroupLabel, { color: colors.textMuted }]}>{title}</Text>
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() => navigateFromDrawer(item.id)}
+              style={({ pressed }) => [
+                styles.drawerItem,
+                {
+                  backgroundColor: pressed ? colors.surfaceSecondary : 'transparent',
+                },
+              ]}
+            >
+              <View style={styles.drawerItemLeft}>
+                <View style={[styles.drawerIconWrap, { backgroundColor: colors.primarySoft }]}>
+                  <Icon size={17} color={colors.primary} />
+                </View>
+                <Text style={[styles.drawerItemText, { color: colors.text }]}>
+                  {item.label}
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.textMuted} />
+            </Pressable>
+          );
+        })}
+      </View>
+    );
   };
 
   return (
@@ -263,112 +425,49 @@ export const RootNavigator: React.FC = () => {
         </Stack.Navigator>
       ) : (
         <>
-          <Stack.Navigator
-            screenOptions={({ route }) => ({
-              header: () => (
-                <HeaderBar
-                  title={SCREEN_TITLES[route.name] || 'Paket In'}
-                  onOpenDrawer={() => setDrawerOpen(true)}
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="MainTabs">
+              {() => (
+                <MainTabs
+                  role={role}
+                  packageCounts={packageCounts}
+                  onOpenDrawer={openDrawer}
+                  onOpenLabelPrint={setPrintablePkg}
                 />
-              ),
-            })}
-          >
-            <Stack.Screen
-              name="MainTabs"
-              component={MainTabs}
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen name="input_jastip">
-              {() =>
-                isAllowed('input_jastip') ? (
-                  <PaketMasukJastipScreen onOpenLabelPrint={setPrintablePkg} />
-                ) : (
-                  <AccessDeniedScreen moduleName="Layanan Jastip" />
-                )
-              }
-            </Stack.Screen>
-            <Stack.Screen name="confiscated">
-              {() =>
-                isAllowed('confiscated') ? (
-                  <ConfiscatedScreen />
-                ) : (
-                  <AccessDeniedScreen moduleName="Log Penyitaan" />
-                )
-              }
-            </Stack.Screen>
-            <Stack.Screen name="rts">
-              {() =>
-                isAllowed('rts') ? (
-                  <RtsScreen />
-                ) : (
-                  <AccessDeniedScreen moduleName="Protokol RTS" />
-                )
-              }
-            </Stack.Screen>
-            <Stack.Screen name="students">
-              {() =>
-                isAllowed('students') ? (
-                  <StudentsScreen />
-                ) : (
-                  <AccessDeniedScreen moduleName="Basis Data Santri" />
-                )
-              }
-            </Stack.Screen>
-            <Stack.Screen name="operators">
-              {() =>
-                isAllowed('operators') ? (
-                  <OperatorsScreen />
-                ) : (
-                  <AccessDeniedScreen moduleName="Manajemen Petugas" />
-                )
-              }
-            </Stack.Screen>
-            <Stack.Screen name="sync">
-              {() =>
-                isAllowed('sync') ? (
-                  <ApiConfigScreen />
-                ) : (
-                  <AccessDeniedScreen moduleName="Sinkronisasi API" />
-                )
-              }
-            </Stack.Screen>
-            <Stack.Screen name="logs">
-              {() =>
-                isAllowed('logs') ? (
-                  <ActivityLogsScreen />
-                ) : (
-                  <AccessDeniedScreen moduleName="Catatan Aktivitas" />
-                )
-              }
+              )}
             </Stack.Screen>
           </Stack.Navigator>
 
-          {/* Native Slide Menu Modal */}
+          {/* Animated Slide Drawer Modal */}
           <Modal
-            visible={drawerOpen}
+            visible={drawerMounted}
             transparent
-            animationType="fade"
-            onRequestClose={() => setDrawerOpen(false)}
+            animationType="none"
+            statusBarTranslucent
+            onRequestClose={closeDrawer}
           >
             <View style={styles.drawerOverlay}>
-              <Pressable style={styles.drawerBackdrop} onPress={() => setDrawerOpen(false)} />
-              <View
+              <Animated.View style={[styles.drawerBackdrop, { opacity: backdropFade }]}>
+                <Pressable style={StyleSheet.absoluteFill} onPress={closeDrawer} />
+              </Animated.View>
+              <Animated.View
                 style={[
                   styles.drawerSheet,
                   {
                     backgroundColor: colors.surface,
                     paddingTop: insets.top + 14,
                     paddingBottom: Math.max(insets.bottom, 16),
+                    transform: [{ translateX: drawerSlide }],
                   },
                 ]}
               >
                 <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={[styles.drawerTitle, { color: colors.text }]}>Menu & Master Data</Text>
                     <Text style={[styles.drawerSub, { color: colors.textMuted }]}>Paket In • Nurul Jadid</Text>
                   </View>
                   <Pressable
-                    onPress={() => setDrawerOpen(false)}
+                    onPress={closeDrawer}
                     style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
                     accessibilityLabel="Tutup Menu"
                   >
@@ -387,7 +486,7 @@ export const RootNavigator: React.FC = () => {
                       {currentUser.name}
                     </Text>
                     <Text style={[styles.profileUser, { color: colors.textMuted }]}>
-                      @{currentUser.username} • {currentUser.role}
+                      @{currentUser.username} • {getRoleLabel(currentUser.role)}
                     </Text>
                     {currentUser.wilayah ? (
                       <View style={styles.wilayahRow}>
@@ -400,47 +499,48 @@ export const RootNavigator: React.FC = () => {
                   </View>
                 </View>
 
-                <ScrollView style={styles.drawerList} contentContainerStyle={{ gap: 6 }}>
-                  {DRAWER_ITEMS.filter((item) => item.roles.includes(role)).map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <Pressable
-                        key={item.id}
-                        onPress={() => navigateFromDrawer(item.id)}
-                        style={({ pressed }) => [
-                          styles.drawerItem,
-                          {
-                            backgroundColor: pressed ? colors.surfaceSecondary : 'transparent',
-                          },
-                        ]}
-                      >
-                        <View style={styles.drawerItemLeft}>
-                          <View style={[styles.drawerIconWrap, { backgroundColor: colors.primarySoft }]}>
-                            <Icon size={17} color={colors.primary} />
-                          </View>
-                          <Text style={[styles.drawerItemText, { color: colors.text }]}>
-                            {item.label}
-                          </Text>
-                        </View>
-                        <ChevronRight size={16} color={colors.textMuted} />
-                      </Pressable>
-                    );
-                  })}
+                <ScrollView style={styles.drawerList} contentContainerStyle={{ gap: 14 }}>
+                  {renderDrawerGroup('Operasional Harian', operationalItems)}
+                  {operationalItems.length > 0 && masterItems.length > 0 && (
+                    <View style={[styles.drawerDivider, { backgroundColor: colors.border }]} />
+                  )}
+                  {renderDrawerGroup('Master Data', masterItems)}
                 </ScrollView>
 
                 <Pressable
                   onPress={() => {
-                    setDrawerOpen(false);
-                    logout();
+                    closeDrawer();
+                    setConfirmLogoutOpen(true);
                   }}
-                  style={[styles.logoutBtn, { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}
+                  style={({ pressed }) => [
+                    styles.logoutBtn,
+                    {
+                      backgroundColor: colors.dangerSoft,
+                      borderColor: 'rgba(239, 68, 68, 0.35)',
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
                 >
                   <LogOut size={16} color={colors.danger} />
                   <Text style={[styles.logoutText, { color: colors.danger }]}>Keluar Akun Petugas</Text>
                 </Pressable>
-              </View>
+              </Animated.View>
             </View>
           </Modal>
+
+          <ConfirmModal
+            isOpen={confirmLogoutOpen}
+            title="Keluar Akun"
+            message="Yakin ingin keluar dari akun petugas?"
+            confirmLabel="Keluar"
+            cancelLabel="Batal"
+            destructive
+            onCancel={() => setConfirmLogoutOpen(false)}
+            onConfirm={() => {
+              setConfirmLogoutOpen(false);
+              void logout();
+            }}
+          />
 
           <LabelPrintModal
             isOpen={!!printablePkg}
@@ -456,6 +556,13 @@ export const RootNavigator: React.FC = () => {
 const styles = StyleSheet.create({
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   splashText: { fontSize: 13, fontWeight: '700' },
+  tabBtnBound: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+  },
   deniedWrap: { flex: 1, padding: 24, justifyContent: 'center' },
   deniedCard: {
     padding: 24,
@@ -477,22 +584,26 @@ const styles = StyleSheet.create({
     height: '100%',
     paddingHorizontal: SPACING.lg,
     gap: 14,
+    elevation: 20,
   },
   drawerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingBottom: 12,
+    paddingRight: 2,
     borderBottomWidth: 1,
+    gap: 12,
   },
   drawerTitle: { fontSize: 15, fontWeight: '900' },
   drawerSub: { fontSize: 11 },
   closeBtn: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: 2,
   },
   profileCard: {
     flexDirection: 'row',
@@ -515,8 +626,21 @@ const styles = StyleSheet.create({
   wilayahRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   wilayahText: { fontSize: 10, fontWeight: '700', flex: 1 },
   drawerList: { flex: 1 },
+  drawerGroup: { gap: 4 },
+  drawerGroupLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    paddingHorizontal: 10,
+    marginBottom: 2,
+  },
+  drawerDivider: {
+    height: 1,
+    marginHorizontal: 10,
+  },
   drawerItem: {
-    minHeight: 48,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -534,7 +658,7 @@ const styles = StyleSheet.create({
   },
   drawerItemText: { fontSize: 13, fontWeight: '700', flex: 1 },
   logoutBtn: {
-    minHeight: 48,
+    minHeight: 46,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     flexDirection: 'row',
@@ -542,5 +666,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  logoutText: { fontSize: 13, fontWeight: '800' },
+  logoutText: { fontSize: 13, fontWeight: '700' },
 });

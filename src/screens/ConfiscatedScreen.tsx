@@ -26,9 +26,9 @@ import { ALASAN_SITAAN } from '../constants/config';
 import { PackageItem } from '../types';
 import {
   AppInput,
-  ChipGroup,
   PrimaryButton,
   SectionLabel,
+  SelectField,
 } from '../components/ui/FormFields';
 import { PackageCard } from '../components/ui/PackageCard';
 import { BottomSheet } from '../components/ui/BottomSheet';
@@ -191,10 +191,10 @@ export const ConfiscatedScreen: React.FC = () => {
         ListHeaderComponent={
           <View style={styles.headerWrap}>
             <View style={styles.topRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.title, { color: colors.text }]}>Log Penyitaan Keamanan</Text>
-                <Text style={[styles.sub, { color: colors.textMuted }]}>
-                  Barang terlarang & tindak lanjut pelepasan/retur
+              <View style={styles.titleBlock}>
+                <Text style={[styles.title, { color: colors.text }]}>Log Penyitaan</Text>
+                <Text style={[styles.sub, { color: colors.textSecondary }]}>
+                  Barang terlarang & tindak lanjut
                 </Text>
               </View>
               <Pressable
@@ -213,7 +213,9 @@ export const ConfiscatedScreen: React.FC = () => {
               rightElement={<Search size={17} color={colors.textMuted} />}
             />
 
-            <ChipGroup
+            <SelectField
+              pill
+              placeholder="Semua Alasan"
               selected={reasonFilter}
               onSelect={setReasonFilter}
               options={[
@@ -286,8 +288,8 @@ export const ConfiscatedScreen: React.FC = () => {
             </View>
           )}
 
-          <SectionLabel label="Alasan Penyitaan" />
-          <ChipGroup
+          <SelectField
+            label="Alasan Penyitaan"
             selected={confiscatedReason}
             onSelect={setConfiscatedReason}
             options={ALASAN_SITAAN.map((r) => ({ label: r, value: r }))}
@@ -397,20 +399,23 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   listContent: { padding: SPACING.lg, paddingBottom: 32 },
   headerWrap: { gap: 10, marginBottom: 14 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  titleBlock: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '900' },
-  sub: { fontSize: 11, marginTop: 2 },
+  sub: { fontSize: 12 },
   addBtn: {
-    minHeight: 44,
+    minHeight: 42,
     paddingHorizontal: 14,
     borderRadius: RADIUS.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   addBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
   emptyBox: {
-    padding: 28,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     alignItems: 'center',
